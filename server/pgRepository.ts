@@ -5,22 +5,45 @@ import { loadQuerySql } from './sqlLoader.js';
 let sharedPool: Pool | null = null;
 
 export function isPostgresConfigured(): boolean {
-  return (process.env.STORAGE_DRIVER || '').trim().toLowerCase() === 'postgres' &&
-    Boolean((process.env.DATABASE_URL || '').trim());
+  if (!(process.env.DATABASE_URL || '').trim()) return false;
+  const driver = (process.env.STORAGE_DRIVER || '').trim().toLowerCase();
+  // Di Vercel filesystem bersifat sementara/hanya-baca, jadi Postgres wajib dipakai.
+  return driver === 'postgres' || Boolean(process.env.VERCEL);
+}
+
+function resolveSsl(connectionString: string): { rejectUnauthorized: boolean } | undefined {
+  const sslMode = (process.env.PGSSLMODE || '').trim().toLowerCase();
+  if (sslMode === 'disable') return undefined;
+  if (sslMode === 'require' || sslMode === 'verify-full') {
+    return { rejectUnauthorized: sslMode === 'verify-full' };
+  }
+  // Supabase selalu mewajibkan SSL; aktifkan otomatis agar tidak gagal tanpa PGSSLMODE.
+  if (/supabase\.(co|com)/i.test(connectionString)) {
+    return { rejectUnauthorized: false };
+  }
+  return undefined;
 }
 
 export function getPgPool(): Pool {
   if (sharedPool) return sharedPool;
-  const connectionString = (process.env.DATABASE_URL || '').trim();
-  if (!connectionString) {
+  const raw = (process.env.DATABASE_URL || '').trim();
+  if (!raw) {
     throw new Error('DATABASE_URL belum diatur pada variabel lingkungan.');
   }
-  const sslMode = (process.env.PGSSLMODE || '').trim().toLowerCase();
-  const ssl =
-    sslMode === 'require' || sslMode === 'verify-full'
-      ? { rejectUnauthorized: sslMode === 'verify-full' }
-      : undefined;
-  sharedPool = new Pool({ connectionString, ssl });
+  const ssl = resolveSsl(raw);
+  // Buang parameter sslmode dari URL agar pengaturan `ssl` di atas yang berlaku.
+  const connectionString = ssl ? raw.replace(/([?&])sslmode=[^&]*&?/i, '$1').replace(/[?&]$/, '') : raw;
+  sharedPool = new Pool({
+    connectionString,
+    ssl,
+    // Serverless: satu instans fungsi tidak perlu banyak koneksi (gunakan pooler Supabase).
+    max: process.env.VERCEL ? 3 : 10,
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 10_000,
+  });
+  sharedPool.on('error', (err) => {
+    console.error('[PG] Galat pada koneksi idle:', err.message);
+  });
   return sharedPool;
 }
 

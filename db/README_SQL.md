@@ -15,6 +15,8 @@ Seluruh kode SQL untuk basis data **SIBAKO (Sistem Informasi Pengembangan Kompet
 | `db/migrations/0002_indexes_and_rls_helpers.down.sql` | Membatalkan migrasi `0002` (menghapus indeks tambahan dan fungsi pembantu). | Hanya saat rollback `0002` | DBA / Admin DB |
 | `db/migrations/0003_security_sessions_and_registration.sql` | Menambahkan tabel `revoked_sessions` untuk pencabutan token saat logout serta kolom `conf.allowed_register_domains` untuk pembatasan domain pendaftaran mandiri. | Urutan 3 | DBA / Runner Migrasi (`scripts/migrate.ts`) |
 | `db/migrations/0003_security_sessions_and_registration.down.sql` | Membatalkan migrasi `0003` (menghapus `revoked_sessions` dan kolom `allowed_register_domains`). | Hanya saat rollback `0003` | DBA / Admin DB |
+| `db/migrations/0004_app_state_store.sql` | Membuat `app_state` (dokumen JSONB seluruh data aplikasi + kolom `version`) dan `app_blobs` (isi lampiran), keduanya dengan RLS aktif tanpa kebijakan. **Dipakai backend saat ini.** Aplikasi membuatnya otomatis bila belum ada (idempoten). | Urutan 4 | DBA / Runner Migrasi (`scripts/migrate.ts`) |
+| `db/migrations/0004_app_state_store.down.sql` | Membatalkan migrasi `0004` (**menghapus seluruh data aplikasi & lampiran**). | Hanya saat rollback `0004` | DBA / Admin DB |
 
 ---
 
@@ -49,6 +51,7 @@ Seluruh kode SQL untuk basis data **SIBAKO (Sistem Informasi Pengembangan Kompet
 
 Seluruh kueri SQL yang dijalankan aplikasi dimuat langsung dari berkas-berkas berikut melalui `server/sqlLoader.ts` (tidak ada SQL inline di TypeScript):
 
+- **Status Aplikasi & Lampiran**: `app_state_table_exists.sql`, `app_state_ensure_schema.sql`, `app_state_select.sql`, `app_state_select_lock.sql`, `app_state_insert_initial.sql`, `app_state_update.sql`, `app_state_update_if_version.sql`, `app_blob_get.sql`, `app_blob_upsert.sql`, `app_blob_delete.sql`
 - **Migrasi & Sesi**: `migrations_ensure_table.sql`, `migrations_list_applied.sql`, `migrations_insert_applied.sql`, `migrations_delete_applied.sql`, `session_set_context.sql`, `session_revoke_token.sql`, `session_is_revoked.sql`, `session_prune_revoked.sql`
 - **Autentikasi & Akun**: `auth_find_credential_by_email.sql`, `auth_insert_akun.sql`, `auth_insert_credential.sql`, `auth_find_akun_by_id.sql`, `auth_find_akun_by_role.sql`, `akun_count.sql`, `akun_list.sql`, `akun_update.sql`, `akun_delete.sql`
 - **Data Master & Penyusunan HCDP**: `opd_list.sql`, `opd_upsert.sql`, `opd_delete.sql`, `pegawai_list.sql`, `pegawai_upsert.sql`, `pegawai_delete.sql`, `profil_list.sql`, `profil_upsert.sql`, `profil_delete.sql`, `kebprio_list.sql`, `kebprio_upsert.sql`, `kebprio_delete.sql`, `program_list.sql`, `program_upsert.sql`, `program_delete.sql`
