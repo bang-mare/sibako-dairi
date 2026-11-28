@@ -4,6 +4,7 @@ import {
   CardPanel,
   ConfirmModal,
   ModalDialog,
+  NoticeBox,
   PageHeader,
   StatusTag,
   TableScroll,
@@ -81,8 +82,8 @@ export function ProgramView({
   });
 
   const f3 = useMemo(
-    () => computeF3(data.profil, data.opd, data.kebprio, conf),
-    [data.profil, data.opd, data.kebprio, conf]
+    () => data.f3Summary || computeF3(data.profil, data.opd, data.kebprio, conf),
+    [data.f3Summary, data.profil, data.opd, data.kebprio, conf]
   );
 
   const missingHigh = useMemo(
@@ -96,6 +97,19 @@ export function ProgramView({
   const ditetapkan = useMemo(
     () => data.program.filter((p) => p.statusTetap === 'Ditetapkan'),
     [data.program]
+  );
+
+  const skCorpu = useMemo(
+    () => data.dok.find((d) => /struktur/i.test(d.nama || '')),
+    [data.dok]
+  );
+  const skHcdp = useMemo(
+    () => data.dok.find((d) => /penetapan hcdp/i.test(d.nama || '')),
+    [data.dok]
+  );
+  const skCorpuTerbit = skCorpu?.status === 'Terbit';
+  const skHcdpSubmitted = Boolean(
+    skHcdp && ['Diajukan', 'Diparaf', 'Terbit'].includes(skHcdp.status)
   );
 
   const openAdd = () => {
@@ -262,6 +276,14 @@ export function ProgramView({
                   f9: data.f9,
                   conf,
                   hasDemoData: data.aggregate.hasDemoData,
+                  pegawaiTotal: data.pegawaiTotal ?? data.aggregate.pegawaiTotal,
+                  pegawaiPns: data.aggregate.pegawaiPns,
+                  pegawaiPppk: data.aggregate.pegawaiPppk,
+                  profilTotal: data.profilTotal ?? data.profil.length,
+                  idpTotal: data.idpTotal ?? data.aggregate.idpTotal,
+                  idpDisetujui: data.aggregate.idpDisetujui,
+                  idpJpRencana: data.aggregate.idpJpRencana,
+                  idpJpRealisasi: data.aggregate.idpJpRealisasi,
                 })
               }
               className={btnSecondary}
@@ -288,6 +310,18 @@ export function ProgramView({
           </>
         }
       />
+
+      {!skCorpuTerbit && (
+        <NoticeBox tone={skHcdpSubmitted ? 'bad' : 'warn'}>
+          <strong>Prasyarat Penetapan HCDP:</strong>{' '}
+          <strong>SK Struktur ASN Corpu</strong> wajib berstatus <strong>Terbit</strong> terlebih dahulu sebelum{' '}
+          <strong>SK Penetapan HCDP</strong> diajukan atau ditetapkan (status SK Struktur ASN Corpu saat ini:{' '}
+          <strong>{skCorpu?.status || 'Belum tercatat di Pelacak Dokumen'}</strong>).
+          {skHcdpSubmitted
+            ? ' Perhatian: SK Penetapan HCDP terdeteksi sudah diajukan/terbit sebelum SK Struktur ASN Corpu terbit.'
+            : ' Pastikan proses SK Struktur ASN Corpu diselesaikan di menu Forum dan dokumen.'}
+        </NoticeBox>
+      )}
 
       <CardPanel title="Daftar Program Pembelajaran HCDP">
         {data.program.length > 0 ? (
@@ -612,6 +646,15 @@ export function ProgramView({
               className={inputCls}
             />
           </div>
+          {form.statusTetap === 'Ditetapkan' && !skCorpuTerbit && (
+            <div className="sm:col-span-2">
+              <NoticeBox tone="warn">
+                Catatan: <strong>SK Struktur ASN Corpu</strong> saat ini berstatus{' '}
+                <strong>{skCorpu?.status || 'Belum'}</strong>. Pastikan SK Struktur ASN Corpu berstatus{' '}
+                <strong>Terbit</strong> terlebih dahulu sebelum SK Penetapan HCDP diajukan/ditetapkan.
+              </NoticeBox>
+            </div>
+          )}
           <div className="sm:col-span-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
             <button type="button" onClick={() => setFormOpen(false)} className={btnSecondary}>
               Batal

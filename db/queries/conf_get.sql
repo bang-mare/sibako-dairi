@@ -19,7 +19,8 @@ SELECT
   ambang_f9_tinggi::FLOAT8 AS "ambangF9Tinggi",
   ambang_f9_sedang::FLOAT8 AS "ambangF9Sedang",
   alur_surat AS "alurSurat",
-  allowed_register_domains AS "allowedRegisterDomains"
+  allowed_register_domains AS "allowedRegisterDomains",
+  notif_email_penerima AS "notifEmailPenerima"
 FROM conf
 WHERE id = 'main'
 LIMIT 1;

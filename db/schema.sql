@@ -1,10 +1,10 @@
 -- ============================================================================
 -- SIBAKO DAIRI — Skema Lengkap Basis Data PostgreSQL (Minimal PostgreSQL 14)
--- Deskripsi : Gabungan lengkap seluruh migrasi terkini (0001 s.d. 0003).
+-- Deskripsi : Gabungan lengkap seluruh migrasi terkini (0001 s.d. 0005).
 --             Dapat dijalankan satu kali pada basis data kosong (Supabase maupun
 --             server PostgreSQL 14+ mandiri di Diskominfo).
 -- Catatan   : Standar PostgreSQL murni tanpa fungsi khusus Supabase.
--- Tanggal   : 2026-11-27
+-- Tanggal   : 2026-11-28
 -- ============================================================================
 
 -- Tabel pencatat riwayat migrasi (idempoten)
@@ -155,29 +155,31 @@ CREATE TABLE IF NOT EXISTS program (
 
 -- 6. Rencana Pengembangan Individu (IDP)
 CREATE TABLE IF NOT EXISTS idp (
-  id           TEXT PRIMARY KEY,
-  pegawai_id   TEXT NOT NULL REFERENCES pegawai(id) ON DELETE CASCADE,
-  nama         TEXT NOT NULL DEFAULT '',
-  nip          TEXT NOT NULL DEFAULT '',
-  opd          TEXT NOT NULL DEFAULT '',
-  kompetensi   TEXT NOT NULL,
-  bentuk       TEXT NOT NULL CHECK (bentuk IN ('Pengetahuan', 'Keterampilan', 'Perilaku')),
-  jp           NUMERIC(10, 2) NOT NULL DEFAULT 0 CHECK (jp >= 0),
-  triwulan     TEXT NOT NULL DEFAULT 'I',
-  level        TEXT NOT NULL CHECK (level IN ('Teknis', 'Operasional', 'Strategis')),
-  formal       TEXT NOT NULL DEFAULT '',
-  sosial       TEXT NOT NULL DEFAULT '',
-  pengalaman   TEXT NOT NULL DEFAULT '',
-  kelompok     TEXT NOT NULL DEFAULT '',
-  skp          TEXT NOT NULL DEFAULT '',
-  keputusan    TEXT NOT NULL DEFAULT 'Belum',
-  catatan_v    TEXT NOT NULL DEFAULT '',
-  real_jp      NUMERIC(10, 2) CHECK (real_jp IS NULL OR real_jp >= 0),
-  status_real  TEXT NOT NULL DEFAULT '',
-  dampak       TEXT NOT NULL DEFAULT '',
-  demo         BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  id                TEXT PRIMARY KEY,
+  pegawai_id        TEXT NOT NULL REFERENCES pegawai(id) ON DELETE CASCADE,
+  nama              TEXT NOT NULL DEFAULT '',
+  nip               TEXT NOT NULL DEFAULT '',
+  opd               TEXT NOT NULL DEFAULT '',
+  kompetensi        TEXT NOT NULL,
+  bentuk            TEXT NOT NULL CHECK (bentuk IN ('Pengetahuan', 'Keterampilan', 'Perilaku')),
+  jp                NUMERIC(10, 2) NOT NULL DEFAULT 0 CHECK (jp >= 0),
+  triwulan          TEXT NOT NULL DEFAULT 'I',
+  level             TEXT NOT NULL CHECK (level IN ('Teknis', 'Operasional', 'Strategis')),
+  formal            TEXT NOT NULL DEFAULT '',
+  sosial            TEXT NOT NULL DEFAULT '',
+  pengalaman        TEXT NOT NULL DEFAULT '',
+  kelompok          TEXT NOT NULL DEFAULT '',
+  skp               TEXT NOT NULL DEFAULT '',
+  keputusan         TEXT NOT NULL DEFAULT 'Belum',
+  catatan_v         TEXT NOT NULL DEFAULT '',
+  real_jp           NUMERIC(10, 2) CHECK (real_jp IS NULL OR real_jp >= 0),
+  status_real       TEXT NOT NULL DEFAULT '',
+  dampak            TEXT NOT NULL DEFAULT '',
+  tautan_bukti      TEXT NOT NULL DEFAULT '',
+  keterangan_bukti  TEXT NOT NULL DEFAULT '',
+  demo              BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- 7. Evaluasi Desain Pembelajaran (F8)
@@ -266,16 +268,18 @@ CREATE TABLE IF NOT EXISTS forum (
 
 -- 12. Dokumen & Surat Keputusan
 CREATE TABLE IF NOT EXISTS dok (
-  id          TEXT PRIMARY KEY,
-  nama        TEXT NOT NULL,
-  jenis       TEXT NOT NULL DEFAULT 'Dokumen',
-  status      TEXT NOT NULL DEFAULT 'Belum',
-  nomor       TEXT NOT NULL DEFAULT '',
-  tanggal     TEXT NOT NULL DEFAULT '',
-  catatan     TEXT NOT NULL DEFAULT '',
-  demo        BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  id                TEXT PRIMARY KEY,
+  nama              TEXT NOT NULL,
+  jenis             TEXT NOT NULL DEFAULT 'Dokumen',
+  status            TEXT NOT NULL DEFAULT 'Belum',
+  nomor             TEXT NOT NULL DEFAULT '',
+  tanggal           TEXT NOT NULL DEFAULT '',
+  catatan           TEXT NOT NULL DEFAULT '',
+  tautan_bukti      TEXT NOT NULL DEFAULT '',
+  keterangan_bukti  TEXT NOT NULL DEFAULT '',
+  demo              BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- 13. Catatan Klarifikasi OPD
@@ -298,10 +302,11 @@ CREATE TABLE IF NOT EXISTS akun (
   email         TEXT NOT NULL UNIQUE,
   display_name  TEXT NOT NULL,
   role          TEXT NOT NULL DEFAULT 'belum' CHECK (role IN ('admin', 'opd', 'asn', 'pimpinan', 'belum')),
-  opd           TEXT NOT NULL DEFAULT '',
-  nip           TEXT NOT NULL DEFAULT '',
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  opd                   TEXT NOT NULL DEFAULT '',
+  nip                   TEXT NOT NULL DEFAULT '',
+  must_change_password  BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at            TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- 15. Kredensial Autentikasi (Terpisah dari profil akun)
@@ -315,30 +320,31 @@ CREATE TABLE IF NOT EXISTS auth_credentials (
 
 -- 16. Pengaturan Sistem & Parameter Aturan Hitung
 CREATE TABLE IF NOT EXISTS conf (
-  id                 TEXT PRIMARY KEY,
-  tahun_awal         INTEGER NOT NULL DEFAULT 2027,
-  batas              TEXT NOT NULL DEFAULT '',
-  kontak             TEXT NOT NULL DEFAULT '',
-  target_sk          TEXT NOT NULL DEFAULT '',
-  libur              TEXT NOT NULL DEFAULT '',
-  jp_minimum_pns     NUMERIC(8, 2) NOT NULL DEFAULT 20,
-  jp_batas_pppk      NUMERIC(8, 2),
-  ambang_tinggi      NUMERIC(6, 3) NOT NULL DEFAULT 2.5,
-  ambang_sedang      NUMERIC(6, 3) NOT NULL DEFAULT 1.5,
-  porsi_tinggi       NUMERIC(8, 6) NOT NULL DEFAULT 0.333333,
-  porsi_sedang       NUMERIC(8, 6) NOT NULL DEFAULT 0.166667,
-  ambang_f7_sesuai   NUMERIC(6, 3) NOT NULL DEFAULT 0.8,
-  ambang_f7_tidak    NUMERIC(6, 3) NOT NULL DEFAULT 0.5,
-  batas_anggaran_f7  NUMERIC(6, 3) NOT NULL DEFAULT 1.05,
-  ambang_f8_baik     NUMERIC(6, 3) NOT NULL DEFAULT 3.0,
+  id                       TEXT PRIMARY KEY,
+  tahun_awal               INTEGER NOT NULL DEFAULT 2027,
+  batas                    TEXT NOT NULL DEFAULT '',
+  kontak                   TEXT NOT NULL DEFAULT '',
+  target_sk                TEXT NOT NULL DEFAULT '',
+  libur                    TEXT NOT NULL DEFAULT '',
+  jp_minimum_pns           NUMERIC(8, 2) NOT NULL DEFAULT 20,
+  jp_batas_pppk            NUMERIC(8, 2),
+  ambang_tinggi            NUMERIC(6, 3) NOT NULL DEFAULT 2.5,
+  ambang_sedang            NUMERIC(6, 3) NOT NULL DEFAULT 1.5,
+  porsi_tinggi             NUMERIC(8, 6) NOT NULL DEFAULT 0.333333,
+  porsi_sedang             NUMERIC(8, 6) NOT NULL DEFAULT 0.166667,
+  ambang_f7_sesuai         NUMERIC(6, 3) NOT NULL DEFAULT 0.8,
+  ambang_f7_tidak          NUMERIC(6, 3) NOT NULL DEFAULT 0.5,
+  batas_anggaran_f7        NUMERIC(6, 3) NOT NULL DEFAULT 1.05,
+  ambang_f8_baik           NUMERIC(6, 3) NOT NULL DEFAULT 3.0,
   ambang_f9_tinggi         NUMERIC(6, 3) NOT NULL DEFAULT 3.5,
   ambang_f9_sedang         NUMERIC(6, 3) NOT NULL DEFAULT 2.5,
   alur_surat               TEXT NOT NULL DEFAULT 'Kepala BKPSDM',
   allowed_register_domains TEXT NOT NULL DEFAULT '',
+  notif_email_penerima     TEXT NOT NULL DEFAULT '',
   updated_at               TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 16b. Daftar Token Sesi yang Dicabut (Logout)
+-- 16b. Daftar Token Sesi yang Dicabut (Logout) & Pelacakan Sesi
 CREATE TABLE IF NOT EXISTS revoked_sessions (
   jti         TEXT PRIMARY KEY,
   uid         TEXT NOT NULL REFERENCES akun(id) ON DELETE CASCADE,
@@ -346,17 +352,28 @@ CREATE TABLE IF NOT EXISTS revoked_sessions (
   revoked_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 17. Metadata Lampiran Berkas (IDP & Dokumen)
+CREATE TABLE IF NOT EXISTS sesi (
+  jti         TEXT PRIMARY KEY,
+  uid         TEXT NOT NULL REFERENCES akun(id) ON DELETE CASCADE,
+  issued_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at  TIMESTAMPTZ NOT NULL,
+  revoked_at  TIMESTAMPTZ,
+  ip_address  TEXT NOT NULL DEFAULT ''
+);
+
+-- 17. Metadata Lampiran & Tautan Bukti (IDP & Dokumen, maks. 1 MB untuk unggahan berkas)
 CREATE TABLE IF NOT EXISTS attachments (
-  id           TEXT PRIMARY KEY,
-  target_type  TEXT NOT NULL CHECK (target_type IN ('idp', 'dok')),
-  target_id    TEXT NOT NULL,
-  file_name    TEXT NOT NULL,
-  mime_type    TEXT NOT NULL,
-  size_bytes   INTEGER NOT NULL CHECK (size_bytes >= 0),
-  storage_key  TEXT NOT NULL,
-  uploaded_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  uploaded_by  TEXT NOT NULL
+  id            TEXT PRIMARY KEY,
+  target_type   TEXT NOT NULL CHECK (target_type IN ('idp', 'dok')),
+  target_id     TEXT NOT NULL,
+  file_name     TEXT NOT NULL,
+  mime_type     TEXT NOT NULL DEFAULT '',
+  size_bytes    INTEGER NOT NULL DEFAULT 0 CHECK (size_bytes >= 0 AND size_bytes <= 1048576),
+  storage_key   TEXT NOT NULL DEFAULT '',
+  tautan_bukti  TEXT NOT NULL DEFAULT '',
+  keterangan    TEXT NOT NULL DEFAULT '',
+  uploaded_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  uploaded_by   TEXT NOT NULL
 );
 
 -- 18. Jejak Audit Aktivitas
@@ -372,23 +389,45 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   summary     TEXT NOT NULL
 );
 
+-- 19. Riwayat Pencadangan & Pemulihan Data
+CREATE TABLE IF NOT EXISTS riwayat_cadangan (
+  id          TEXT PRIMARY KEY,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  actor_id    TEXT NOT NULL,
+  actor_name  TEXT NOT NULL,
+  format      TEXT NOT NULL CHECK (format IN ('json', 'xlsx', 'restore')),
+  file_name   TEXT NOT NULL DEFAULT '',
+  total_rows  INTEGER NOT NULL DEFAULT 0 CHECK (total_rows >= 0),
+  notes       TEXT NOT NULL DEFAULT ''
+);
+
 -- Indeks Kinerja Kueri
 CREATE INDEX IF NOT EXISTS idx_pegawai_opd ON pegawai (opd);
 CREATE INDEX IF NOT EXISTS idx_pegawai_nip ON pegawai (nip);
+CREATE INDEX IF NOT EXISTS idx_pegawai_nama ON pegawai (nama);
+CREATE INDEX IF NOT EXISTS idx_pegawai_status ON pegawai (status);
 CREATE INDEX IF NOT EXISTS idx_profil_opd ON profil (opd);
+CREATE INDEX IF NOT EXISTS idx_profil_nama ON profil (nama);
 CREATE INDEX IF NOT EXISTS idx_profil_pegawai ON profil (pegawai_id);
 CREATE INDEX IF NOT EXISTS idx_profil_kebutuhan ON profil (kebutuhan);
 CREATE INDEX IF NOT EXISTS idx_program_kebutuhan ON program (kebutuhan);
 CREATE INDEX IF NOT EXISTS idx_idp_opd ON idp (opd);
 CREATE INDEX IF NOT EXISTS idx_idp_nip ON idp (nip);
+CREATE INDEX IF NOT EXISTS idx_idp_level ON idp (level);
 CREATE INDEX IF NOT EXISTS idx_idp_pegawai ON idp (pegawai_id);
 CREATE INDEX IF NOT EXISTS idx_f8_program ON f8 (program);
 CREATE INDEX IF NOT EXISTS idx_f9_pegawai ON f9 (pegawai_id);
+CREATE INDEX IF NOT EXISTS idx_dok_tanggal ON dok (tanggal);
+CREATE INDEX IF NOT EXISTS idx_forum_tanggal ON forum (tanggal);
 CREATE INDEX IF NOT EXISTS idx_klar_opd ON klar (opd);
+CREATE INDEX IF NOT EXISTS idx_klar_tanggal ON klar (tanggal);
 CREATE INDEX IF NOT EXISTS idx_attachments_target ON attachments (target_type, target_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs (timestamp DESC);
 CREATE INDEX IF NOT EXISTS idx_revoked_sessions_expires_at ON revoked_sessions (expires_at);
 CREATE INDEX IF NOT EXISTS idx_revoked_sessions_uid ON revoked_sessions (uid);
+CREATE INDEX IF NOT EXISTS idx_sesi_uid ON sesi (uid);
+CREATE INDEX IF NOT EXISTS idx_sesi_expires_at ON sesi (expires_at);
+CREATE INDEX IF NOT EXISTS idx_riwayat_cadangan_created_at ON riwayat_cadangan (created_at DESC);
 
 -- Pemicu Pembaruan updated_at
 DO $$

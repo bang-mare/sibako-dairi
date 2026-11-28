@@ -1,8 +1,8 @@
 -- ============================================================================
 -- SIBAKO DAIRI — Skrip Verifikasi Basis Data & Integritas Data
--- Deskripsi : Menghitung jumlah baris tiap tabel dan memeriksa integritas relasi,
---             duplikasi kunci bisnis, dan kelengkapan konfigurasi utama.
--- Tanggal   : 2026-11-27
+-- Deskripsi : Menghitung jumlah baris tiap tabel (22 tabel) dan memeriksa
+--             integritas relasi, duplikasi NIP/email, dan konfigurasi utama.
+-- Tanggal   : 2026-11-28
 -- ============================================================================
 
 SELECT tabel, jumlah_baris
@@ -27,11 +27,17 @@ FROM (
   UNION ALL SELECT 18, 'attachments', COUNT(*) FROM attachments
   UNION ALL SELECT 19, 'audit_logs', COUNT(*) FROM audit_logs
   UNION ALL SELECT 20, 'revoked_sessions', COUNT(*) FROM revoked_sessions
+  UNION ALL SELECT 21, 'sesi', COUNT(*) FROM sesi
+  UNION ALL SELECT 22, 'riwayat_cadangan', COUNT(*) FROM riwayat_cadangan
 ) AS ringkasan
 ORDER BY urutan;
 
--- Pemeriksaan integritas & anomali data (seharusnya seluruh nilai temuan = 0 atau conf_main = 1)
+-- Pemeriksaan integritas & anomali data (seharusnya seluruh nilai temuan = 0 dan conf_main_ada = 1)
 SELECT 'conf_main_ada' AS pemeriksaan, COUNT(*)::BIGINT AS nilai FROM conf WHERE id = 'main'
+UNION ALL
+SELECT 'pegawai_nip_duplikat', COUNT(*) FROM (SELECT nip FROM pegawai GROUP BY nip HAVING COUNT(*) > 1) AS d
+UNION ALL
+SELECT 'akun_email_duplikat', COUNT(*) FROM (SELECT LOWER(email) FROM akun GROUP BY LOWER(email) HAVING COUNT(*) > 1) AS e
 UNION ALL
 SELECT 'profil_tanpa_pegawai', COUNT(*) FROM profil pr LEFT JOIN pegawai pg ON pg.id = pr.pegawai_id WHERE pg.id IS NULL
 UNION ALL

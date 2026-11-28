@@ -1,6 +1,20 @@
-import React, { useEffect, useRef } from 'react';
-import { Download, Paperclip, Trash2, Upload, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Download, ExternalLink, Link2, Paperclip, Trash2, Upload, X } from 'lucide-react';
 import type { AttachmentMeta } from '../types/simKompetensi.js';
+
+export function safeHttpUrl(raw: string | undefined): string {
+  const val = (raw || '').trim();
+  if (!val) return '';
+  try {
+    const parsed = new URL(val);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
 
 export type StatusTone = 'ok' | 'warn' | 'bad' | 'info' | 'neutral';
 
@@ -418,77 +432,196 @@ export function ConfirmModal({
   );
 }
 
+const MAX_CLIENT_UPLOAD_BYTES = 1 * 1024 * 1024; // 1 MB
+
 export function AttachmentList({
   attachments,
   canUpload,
   canDelete,
   uploading,
   onUpload,
+  onAddLink,
   onDownload,
   onDelete,
+  onError,
 }: {
   attachments: AttachmentMeta[];
   canUpload: boolean;
   canDelete: boolean;
   uploading?: boolean;
   onUpload: (file: File) => void;
+  onAddLink?: (payload: { tautanBukti: string; fileName?: string; keterangan?: string }) => Promise<void> | void;
   onDownload: (att: AttachmentMeta) => void;
   onDelete: (id: string) => void;
+  onError?: (msg: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [linkFormOpen, setLinkFormOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState('');
+  const [linkLabel, setLinkLabel] = useState('');
+  const [linkNote, setLinkNote] = useState('');
+  const [savingLink, setSavingLink] = useState(false);
+
+  const handleSaveLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const safeUrl = safeHttpUrl(linkUrl);
+    if (!safeUrl) {
+      onError?.('Masukkan URL tautan bukti Google Drive atau tautan resmi (https://...) yang valid.');
+      return;
+    }
+    if (!onAddLink) return;
+    setSavingLink(true);
+    try {
+      await onAddLink({
+        tautanBukti: safeUrl,
+        fileName: linkLabel.trim() || 'Tautan Bukti (Google Drive)',
+        keterangan: linkNote.trim(),
+      });
+      setLinkUrl('');
+      setLinkLabel('');
+      setLinkNote('');
+      setLinkFormOpen(false);
+    } finally {
+      setSavingLink(false);
+    }
+  };
 
   return (
     <div className="space-y-1.5">
-      {attachments.map((att) => (
-        <div
-          key={att.id}
-          className="flex items-center justify-between gap-2 text-xs bg-slate-50 border border-slate-200 rounded-md px-2 py-1"
-        >
-          <button
-            type="button"
-            onClick={() => onDownload(att)}
-            className="inline-flex items-center gap-1 text-blue-800 hover:underline font-medium truncate text-left"
-            title={`Unduh ${att.fileName}`}
+      {attachments.map((att) => {
+        const externalUrl = safeHttpUrl(att.tautanBukti);
+        return (
+          <div
+            key={att.id}
+            className="flex items-center justify-between gap-2 text-xs bg-slate-50 border border-slate-200 rounded-md px-2 py-1"
           >
-            <Paperclip className="w-3 h-3 shrink-0" />
-            <span className="truncate max-w-[160px]">{att.fileName}</span>
-            <Download className="w-3 h-3 shrink-0 opacity-70" />
-          </button>
-          {canDelete && (
+            {externalUrl ? (
+              <a
+                href={externalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-blue-800 hover:underline font-medium truncate text-left min-w-0"
+                title={att.keterangan ? `${att.fileName} — ${att.keterangan}` : att.tautanBukti}
+              >
+                <Link2 className="w-3 h-3 shrink-0" />
+                <span className="truncate max-w-[160px]">{att.fileName || 'Tautan Bukti'}</span>
+                <ExternalLink className="w-3 h-3 shrink-0 opacity-70" />
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onDownload(att)}
+                className="inline-flex items-center gap-1 text-blue-800 hover:underline font-medium truncate text-left min-w-0"
+                title={`Unduh ${att.fileName}`}
+              >
+                <Paperclip className="w-3 h-3 shrink-0" />
+                <span className="truncate max-w-[160px]">{att.fileName}</span>
+                <Download className="w-3 h-3 shrink-0 opacity-70" />
+              </button>
+            )}
+            {canDelete && (
+              <button
+                type="button"
+                onClick={() => onDelete(att.id)}
+                aria-label={`Hapus lampiran ${att.fileName}`}
+                className="text-rose-700 hover:text-rose-900 p-0.5 shrink-0"
+              >
+                <Trash2 className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {canUpload && (
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onAddLink && (
+              <button
+                type="button"
+                disabled={uploading || savingLink}
+                onClick={() => setLinkFormOpen((v) => !v)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-blue-200 bg-blue-50 text-blue-900 hover:bg-blue-100 text-xs font-medium whitespace-nowrap disabled:opacity-50"
+              >
+                <Link2 className="w-3 h-3" />
+                Tautan Drive
+              </button>
+            )}
+            <input
+              ref={inputRef}
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) {
+                  if (f.size > MAX_CLIENT_UPLOAD_BYTES) {
+                    onError?.(
+                      'Ukuran berkas melebihi batas 1 MB. Gunakan tombol "Tautan Drive" untuk bukti berukuran lebih besar.'
+                    );
+                  } else {
+                    onUpload(f);
+                  }
+                }
+                e.target.value = '';
+              }}
+            />
             <button
               type="button"
-              onClick={() => onDelete(att.id)}
-              aria-label={`Hapus lampiran ${att.fileName}`}
-              className="text-rose-700 hover:text-rose-900 p-0.5 shrink-0"
+              disabled={uploading || savingLink}
+              onClick={() => inputRef.current?.click()}
+              title="Maksimum 1 MB (PDF, JPG, PNG, DOCX, XLSX)"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-medium whitespace-nowrap disabled:opacity-50"
             >
-              <Trash2 className="w-3 h-3" />
+              <Upload className="w-3 h-3" />
+              {uploading ? 'Mengunggah...' : 'Berkas (maks. 1 MB)'}
             </button>
+          </div>
+          {linkFormOpen && onAddLink && (
+            <form
+              onSubmit={handleSaveLink}
+              className="p-2 rounded-lg border border-blue-200 bg-blue-50/50 space-y-1.5 text-xs"
+            >
+              <input
+                type="url"
+                required
+                placeholder="https://drive.google.com/..."
+                value={linkUrl}
+                onChange={(e) => setLinkUrl(e.target.value)}
+                className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+              />
+              <input
+                type="text"
+                placeholder="Label (mis. Sertifikat JP / SK)"
+                value={linkLabel}
+                onChange={(e) => setLinkLabel(e.target.value)}
+                className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+              />
+              <input
+                type="text"
+                placeholder="Keterangan singkat (opsional)"
+                value={linkNote}
+                onChange={(e) => setLinkNote(e.target.value)}
+                className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+              />
+              <div className="flex justify-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setLinkFormOpen(false)}
+                  className="px-2 py-1 rounded border border-slate-300 bg-white text-slate-700"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingLink}
+                  className="px-2 py-1 rounded bg-blue-900 text-white font-semibold disabled:opacity-50"
+                >
+                  {savingLink ? 'Menyimpan...' : 'Simpan'}
+                </button>
+              </div>
+            </form>
           )}
         </div>
-      ))}
-      {canUpload && (
-        <>
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) onUpload(f);
-              e.target.value = '';
-            }}
-          />
-          <button
-            type="button"
-            disabled={uploading}
-            onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-medium whitespace-nowrap disabled:opacity-50"
-          >
-            <Upload className="w-3 h-3" />
-            {uploading ? 'Mengunggah...' : 'Unggah berkas'}
-          </button>
-        </>
       )}
     </div>
   );

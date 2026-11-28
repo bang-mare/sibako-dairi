@@ -30,6 +30,9 @@ export interface AttachmentMeta {
   fileName: string;
   mimeType: string;
   size: number;
+  storageKey?: string;
+  tautanBukti?: string;
+  keterangan?: string;
   uploadedAt: string;
   uploadedBy: string;
 }
@@ -141,6 +144,8 @@ export interface IdpItem {
   realJp?: number | '';
   statusReal?: '' | 'Selesai' | 'Sebagian' | 'Belum' | 'Dibatalkan' | string;
   dampak?: string;
+  tautanBukti?: string;
+  keteranganBukti?: string;
   attachments?: AttachmentMeta[];
   demo?: boolean;
 }
@@ -222,6 +227,8 @@ export interface DokItem {
   nomor?: string;
   tanggal?: string;
   catatan?: string;
+  tautanBukti?: string;
+  keteranganBukti?: string;
   attachments?: AttachmentMeta[];
   demo?: boolean;
 }
@@ -244,6 +251,7 @@ export interface AkunItem {
   role: UserRole;
   opd: string;
   nip: string;
+  mustChangePassword?: boolean;
   createdAt?: string;
 }
 
@@ -268,6 +276,39 @@ export interface ConfItem {
   ambangF9Sedang: number;
   alurSurat: 'Sekda' | 'Kepala BKPSDM' | string;
   allowedRegisterDomains?: string;
+  notifEmailPenerima?: string;
+}
+
+export interface BackupHistoryItem {
+  id: string;
+  createdAt: string;
+  actorId: string;
+  actorName: string;
+  format: 'json' | 'xlsx' | 'restore';
+  fileName: string;
+  totalRows: number;
+  notes: string;
+}
+
+export interface EmailConfigStatus {
+  configured: boolean;
+  provider: 'resend' | 'brevo' | 'none';
+  fromConfigured: boolean;
+  recipientsConfigured: boolean;
+}
+
+export interface AsnAccountImportResult {
+  inserted: number;
+  skipped: number;
+  errors: string[];
+  createdAccounts: Array<{
+    id: string;
+    nama: string;
+    nip: string;
+    opd: string;
+    email: string;
+    tempPassword: string;
+  }>;
 }
 
 export interface AuditLogItem {
@@ -329,6 +370,45 @@ export interface AuthPublicConfig {
   adminPasscodeEnabled: boolean;
 }
 
+export interface PagedResponse<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface IdpPagedResponse extends PagedResponse<IdpItem> {
+  summary: {
+    total: number;
+    approved: number;
+    jpRencana: number;
+    jpReal: number;
+  };
+  recapLevel: Array<{ level: string; count: number; jr: number; jl: number }>;
+  recapKelompok: Array<{ kelompok: string; count: number; jr: number; jl: number }>;
+}
+
+export interface F3Row {
+  kebutuhan: string;
+  jenis: JenisKompetensi;
+  aspek: AspekPengembangan;
+  jOpd: number;
+  n: number;
+  avg: number;
+  kat: '' | PrioritasLevel;
+  saran: PrioritasLevel;
+  final: '' | PrioritasLevel;
+  level: '' | LevelKompetensi;
+  metode: string;
+  porsi: number;
+}
+
+export interface F3Summary {
+  rows: F3Row[];
+  rataSemua: number;
+  totalOpd: number;
+}
+
 export interface ScopedDataset {
   opd: OpdItem[];
   pegawai: PegawaiItem[];
@@ -349,21 +429,11 @@ export interface ScopedDataset {
   auditLogs: AuditLogItem[];
   aggregate: DashboardAggregate;
   me: AkunItem;
-}
-
-export interface F3Row {
-  kebutuhan: string;
-  jenis: JenisKompetensi;
-  aspek: AspekPengembangan;
-  jOpd: number;
-  n: number;
-  avg: number;
-  kat: '' | PrioritasLevel;
-  saran: PrioritasLevel;
-  final: '' | PrioritasLevel;
-  level: '' | LevelKompetensi;
-  metode: string;
-  porsi: number;
+  pegawaiTotal?: number;
+  profilTotal?: number;
+  idpTotal?: number;
+  pegawaiCountByOpd?: Record<string, number>;
+  f3Summary?: F3Summary;
 }
 
 export interface JadwalRow extends TugasItem {
@@ -391,4 +461,7 @@ export type NavViewId =
   | 'idp'
   | 'evaluasi'
   | 'pengguna'
-  | 'audit';
+  | 'cadangan'
+  | 'audit'
+  | 'ganti-sandi'
+  | 'tentang';

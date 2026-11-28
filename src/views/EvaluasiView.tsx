@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Download, Plus } from 'lucide-react';
 import {
   CardPanel,
@@ -17,7 +17,8 @@ import {
   inputCls,
   selectCls,
 } from '../components/Ui.js';
-import type { F8Item, F9Item, ProgramItem, ScopedDataset } from '../types/simKompetensi.js';
+import { dataProvider } from '../services/dataProvider.js';
+import type { F8Item, F9Item, PegawaiItem, ProgramItem, ScopedDataset } from '../types/simKompetensi.js';
 import { computeF7, computeF8Avg, computeF9Avg, mergeConf, num } from '../utils/calculations.js';
 import { exportCsvFile, exportXlsxFile } from '../utils/excelImportExport.js';
 
@@ -82,6 +83,8 @@ export function EvaluasiView({
   const [f9Open, setF9Open] = useState(false);
   const [editingF9, setEditingF9] = useState<F9Item | null>(null);
   const [deletingF9, setDeletingF9] = useState<F9Item | null>(null);
+  const [pegSearchF9, setPegSearchF9] = useState('');
+  const [pegChoicesF9, setPegChoicesF9] = useState<PegawaiItem[]>(data.pegawai);
   const [f9Form, setF9Form] = useState({
     pegawaiId: '',
     program: '',
@@ -94,6 +97,30 @@ export function EvaluasiView({
     persepsi: 'Meningkat',
     tindak: '',
   });
+
+  useEffect(() => {
+    if (!f9Open) return;
+    const q = pegSearchF9.trim();
+    if (!q) {
+      setPegChoicesF9(data.pegawai);
+      return;
+    }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      dataProvider
+        .lookupPegawai({ search: q, limit: 50 })
+        .then((items) => {
+          if (!cancelled) setPegChoicesF9(items);
+        })
+        .catch(() => {
+          // keep current options
+        });
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [f9Open, pegSearchF9, data.pegawai]);
 
   const evalPrograms = useMemo(
     () => data.program.filter((p) => p.statusTetap === 'Ditetapkan' || computeF7(p, conf) !== null),
@@ -205,6 +232,8 @@ export function EvaluasiView({
 
   const openAddF9 = () => {
     setEditingF9(null);
+    setPegSearchF9('');
+    setPegChoicesF9(data.pegawai);
     setF9Form({
       pegawaiId: data.pegawai[0]?.id || '',
       program: data.program[0]?.kebutuhan || '',
@@ -222,6 +251,8 @@ export function EvaluasiView({
 
   const openEditF9 = (r: F9Item) => {
     setEditingF9(r);
+    setPegSearchF9('');
+    setPegChoicesF9(data.pegawai);
     setF9Form({
       pegawaiId: r.pegawaiId,
       program: r.program,
@@ -860,10 +891,18 @@ export function EvaluasiView({
         onClose={() => setF9Open(false)}
       >
         <form onSubmit={saveF9} className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div className="sm:col-span-2">
-            <label htmlFor="f9-peg" className="block text-xs font-semibold text-slate-700 mb-1">
+          <div className="sm:col-span-2 space-y-2">
+            <label htmlFor="f9-peg" className="block text-xs font-semibold text-slate-700">
               Pegawai *
             </label>
+            <input
+              type="search"
+              value={pegSearchF9}
+              onChange={(e) => setPegSearchF9(e.target.value)}
+              placeholder="Cari nama atau NIP pegawai..."
+              className={inputCls}
+              aria-label="Cari pegawai untuk evaluasi F9"
+            />
             <select
               id="f9-peg"
               required
@@ -872,9 +911,14 @@ export function EvaluasiView({
               className={selectCls}
             >
               <option value="">Pilih pegawai</option>
-              {data.pegawai.map((p) => (
+              {editingF9 && !pegChoicesF9.some((p) => p.id === editingF9.pegawaiId) && (
+                <option value={editingF9.pegawaiId}>
+                  {editingF9.nama} – {editingF9.opd}
+                </option>
+              )}
+              {pegChoicesF9.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.nama} – {p.opd}
+                  {p.nama} ({p.nip}) – {p.opd}
                 </option>
               ))}
             </select>

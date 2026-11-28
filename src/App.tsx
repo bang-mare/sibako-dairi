@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bell,
+  BookOpen,
   Building2,
   CalendarClock,
   ClipboardCheck,
   FileCheck2,
   GraduationCap,
+  HardDriveDownload,
   History,
+  KeyRound,
   Layers,
   LayoutDashboard,
   LogOut,
@@ -36,7 +39,10 @@ import { ProgramView } from './views/ProgramView.js';
 import { IdpView } from './views/IdpView.js';
 import { EvaluasiView } from './views/EvaluasiView.js';
 import { PenggunaView } from './views/PenggunaView.js';
+import { CadanganView } from './views/CadanganView.js';
 import { AuditView } from './views/AuditView.js';
+import { GantiSandiView } from './views/GantiSandiView.js';
+import { TentangView } from './views/TentangView.js';
 
 type NavGroup = 'ringkasan' | 'tahapan' | 'administrasi';
 
@@ -63,11 +69,15 @@ const NAV_ITEMS: Array<{
   { id: 'idp', label: 'IDP', group: 'tahapan', stage: '6', icon: GraduationCap },
   { id: 'evaluasi', label: 'Evaluasi', group: 'tahapan', stage: '7', icon: ClipboardCheck },
   { id: 'pengguna', label: 'Pengguna & Pengaturan', group: 'administrasi', icon: Settings },
+  { id: 'cadangan', label: 'Cadangan Data', group: 'administrasi', icon: HardDriveDownload },
   { id: 'audit', label: 'Jejak Audit', group: 'administrasi', icon: History },
+  { id: 'ganti-sandi', label: 'Ganti Kata Sandi', group: 'administrasi', icon: KeyRound },
+  { id: 'tentang', label: 'Tentang & Panduan', group: 'administrasi', icon: BookOpen },
 ];
 
 function isViewAllowed(view: NavViewId, role: UserRole): boolean {
-  if (view === 'pengguna' || view === 'audit') return role === 'admin';
+  if (view === 'pengguna' || view === 'cadangan' || view === 'audit') return role === 'admin';
+  if (view === 'ganti-sandi' || view === 'tentang') return true;
   if (role === 'belum') return view === 'dasbor';
   if (role === 'asn') return ['dasbor', 'alur', 'idp'].includes(view);
   return true;
@@ -192,10 +202,17 @@ export default function App() {
     }
   }, [notify]);
 
+  const mustChangePassword = Boolean(session?.user.mustChangePassword);
+
   useEffect(() => {
     if (session) {
       dataProvider.setToken(session.token);
-      refreshData();
+      if (session.user.mustChangePassword) {
+        setData(null);
+        setView('ganti-sandi');
+      } else {
+        refreshData();
+      }
     } else {
       dataProvider.setToken(null);
       setData(null);
@@ -203,16 +220,22 @@ export default function App() {
   }, [session, refreshData]);
 
   const role: UserRole = data?.me.role || session?.user.role || 'belum';
-  const allowedNav = useMemo(
-    () => NAV_ITEMS.filter((n) => isViewAllowed(n.id, role)),
-    [role]
-  );
+  const allowedNav = useMemo(() => {
+    if (mustChangePassword) {
+      return NAV_ITEMS.filter((n) => n.id === 'ganti-sandi');
+    }
+    return NAV_ITEMS.filter((n) => isViewAllowed(n.id, role));
+  }, [role, mustChangePassword]);
 
   useEffect(() => {
+    if (mustChangePassword) {
+      if (view !== 'ganti-sandi') setView('ganti-sandi');
+      return;
+    }
     if (!isViewAllowed(view, role)) {
       setView('dasbor');
     }
-  }, [view, role]);
+  }, [view, role, mustChangePassword]);
 
   const notifications = useMemo(() => {
     if (!data) return [];
@@ -455,7 +478,28 @@ export default function App() {
         </aside>
 
         <main className="min-w-0">
-          {!data ? (
+          {mustChangePassword ? (
+            <GantiSandiView
+              user={session.user}
+              forced
+              onChanged={(updatedUser) => {
+                setSession((prev) => (prev ? { ...prev, user: updatedUser } : prev));
+                setView('dasbor');
+              }}
+              onNotify={notify}
+            />
+          ) : view === 'ganti-sandi' ? (
+            <GantiSandiView
+              user={data?.me || session.user}
+              onChanged={(updatedUser) => {
+                setSession((prev) => (prev ? { ...prev, user: updatedUser } : prev));
+                refreshData();
+              }}
+              onNotify={notify}
+            />
+          ) : view === 'tentang' ? (
+            <TentangView role={role} />
+          ) : !data ? (
             <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">
               {loading ? 'Memuat data dari server...' : 'Menyiapkan data...'}
             </div>
@@ -516,6 +560,15 @@ export default function App() {
                       notify('Berkas lampiran berhasil diunggah.');
                     } catch (err) {
                       notify(err instanceof Error ? err.message : 'Gagal mengunggah berkas.');
+                    }
+                  }}
+                  onAddEvidenceLink={async (targetType, targetId, payload) => {
+                    try {
+                      await dataProvider.addEvidenceLink({ targetType, targetId, ...payload });
+                      await refreshData();
+                      notify('Tautan bukti berhasil disimpan.');
+                    } catch (err) {
+                      notify(err instanceof Error ? err.message : 'Gagal menyimpan tautan bukti.');
                     }
                   }}
                   onDownloadAttachment={async (att) => {
@@ -605,6 +658,15 @@ export default function App() {
                       notify(err instanceof Error ? err.message : 'Gagal mengunggah bukti.');
                     }
                   }}
+                  onAddEvidenceLink={async (targetType, targetId, payload) => {
+                    try {
+                      await dataProvider.addEvidenceLink({ targetType, targetId, ...payload });
+                      await refreshData();
+                      notify('Tautan bukti IDP berhasil disimpan.');
+                    } catch (err) {
+                      notify(err instanceof Error ? err.message : 'Gagal menyimpan tautan bukti.');
+                    }
+                  }}
                   onDownloadAttachment={async (att) => {
                     try {
                       await dataProvider.downloadAttachment(att);
@@ -639,8 +701,19 @@ export default function App() {
                 <PenggunaView
                   data={data}
                   onCreateAkun={async (payload) => {
-                    await dataProvider.createAccount(payload);
+                    const created = await dataProvider.createAccount(payload);
                     await refreshData();
+                    return created;
+                  }}
+                  onImportAsnAkun={async (rows) => {
+                    const res = await dataProvider.importAsnAccounts(rows);
+                    await refreshData();
+                    return res;
+                  }}
+                  onResetAkunPassword={async (id) => {
+                    const res = await dataProvider.resetAccountPassword(id);
+                    await refreshData();
+                    return res;
                   }}
                   onUpdateAkun={updateCol('akun')}
                   onDeleteAkun={deleteCol('akun')}
@@ -653,6 +726,10 @@ export default function App() {
                   }}
                   onNotify={notify}
                 />
+              )}
+
+              {view === 'cadangan' && role === 'admin' && (
+                <CadanganView onRefreshData={refreshData} onNotify={notify} />
               )}
 
               {view === 'audit' && role === 'admin' && <AuditView data={data} />}

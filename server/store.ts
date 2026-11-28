@@ -52,6 +52,11 @@ function normalizeState(parsed: Partial<DatabaseState> | null | undefined): Data
     auditLogs: parsed.auditLogs || [],
     credentials: parsed.credentials || [],
     revokedSessions: Array.isArray(parsed.revokedSessions) ? parsed.revokedSessions : [],
+    backupHistory: Array.isArray(parsed.backupHistory) ? parsed.backupHistory : [],
+    minTokenIat:
+      parsed.minTokenIat && typeof parsed.minTokenIat === 'object' && !Array.isArray(parsed.minTokenIat)
+        ? (parsed.minTokenIat as Record<string, number>)
+        : {},
   };
 }
 

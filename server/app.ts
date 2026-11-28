@@ -15,22 +15,27 @@ import {
   resetDatabaseToSeed,
   saveDatabase,
 } from './store.js';
-import { isPostgresConfigured } from './pgRepository.js';
+import { getPgPool, isPostgresConfigured } from './pgRepository.js';
+import { loadQuerySql } from './sqlLoader.js';
+import { getEmailConfigStatus, sendAlertSummaryEmail } from './emailNotifier.js';
 import { hashPassword, verifyPassword, type DatabaseState } from './seed.js';
 import type {
   AkunItem,
   AttachmentMeta,
   AuditLogItem,
   AuthPublicConfig,
+  BackupHistoryItem,
   CollectionName,
   ConfItem,
   DokItem,
   IdpItem,
   KebPrioItem,
+  KlarItem,
   OpdItem,
   PegawaiItem,
   ProgramItem,
   ScopedDataset,
+  TugasItem,
   UserRole,
 } from '../src/types/simKompetensi.js';
 import {
@@ -43,7 +48,10 @@ import {
   TUGAS_STANDAR,
 } from '../src/utils/calculations.js';
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT =
+  process.env.NODE_ENV === 'production'
+    ? Number(process.env.PORT) || 3000
+    : Number(process.env.DEFAULT_APP_PORT) || 3000;
 const SESSION_SECRET = (process.env.SESSION_SECRET || '').trim();
 
 /**
@@ -108,6 +116,7 @@ interface VerifiedTokenPayload {
   uid: string;
   jti: string;
   exp: number;
+  iat?: number;
 }
 
 interface AuthedRequest extends Request {
@@ -136,10 +145,31 @@ function safeEqualSecret(a: string, b: string): boolean {
   return crypto.timingSafeEqual(digestA, digestB);
 }
 
-function signToken(uid: string): string {
-  const exp = Date.now() + 7 * 24 * 60 * 60 * 1000;
+function generateTemporaryPassword(length = 12): string {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghjkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '!@#$%&*';
+  const all = upper + lower + digits + symbols;
+  const pick = (chars: string) => chars[crypto.randomInt(0, chars.length)];
+  const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
+  while (chars.length < Math.max(12, length)) {
+    chars.push(pick(all));
+  }
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(0, i + 1);
+    const tmp = chars[i];
+    chars[i] = chars[j];
+    chars[j] = tmp;
+  }
+  return chars.join('');
+}
+
+function signToken(uid: string, minIat = 0): string {
+  const iat = Math.max(Date.now(), minIat > 0 ? minIat + 1 : 0);
+  const exp = iat + 7 * 24 * 60 * 60 * 1000;
   const jti = crypto.randomBytes(16).toString('hex');
-  const payload = Buffer.from(JSON.stringify({ uid, jti, exp })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ uid, jti, exp, iat })).toString('base64url');
   const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
@@ -161,6 +191,7 @@ function verifyToken(token: string): VerifiedTokenPayload | null {
       uid: String(data.uid),
       jti: String(data.jti),
       exp: Number(data.exp),
+      iat: typeof data.iat === 'number' ? data.iat : 0,
     };
   } catch {
     return null;
@@ -495,6 +526,24 @@ export function createApp() {
 
   app.use(express.json({ limit: '10mb' }));
 
+  // --- HEALTH CHECK (KEEP-ALIVE PUBLIK) ---
+  app.get('/api/health', async (_req, res) => {
+    try {
+      if (isPostgresConfigured()) {
+        const result = await getPgPool().query<{ ok: number; serverTime: string }>(loadQuerySql('health_check.sql'));
+        return res.json({
+          ok: result.rows[0]?.ok === 1,
+          driver: 'postgres',
+          serverTime: result.rows[0]?.serverTime || new Date().toISOString(),
+        });
+      }
+      return res.json({ ok: true, driver: 'local', serverTime: new Date().toISOString() });
+    } catch (err) {
+      console.error('[HEALTH] Pemeriksaan kesehatan basis data gagal:', err);
+      return res.status(503).json({ ok: false, error: 'Basis data tidak dapat dijangkau.' });
+    }
+  });
+
   // Pemeriksaan konfigurasi + muat status dari Postgres (harus SETELAH express.json agar konteks permintaan terjaga).
   app.use('/api', (_req, res, next) => {
     const problem = configProblem();
@@ -532,6 +581,14 @@ export function createApp() {
     failedLoginsByIp.set(ip, iList);
   }
 
+  const MUST_CHANGE_PASS_EXEMPT = new Set([
+    '/api/auth/me',
+    '/api/auth/change-password',
+    '/api/auth/logout',
+    '/api/auth/config',
+    '/api/health',
+  ]);
+
   const requireAuth = (req: AuthedRequest, res: Response, next: NextFunction) => {
     db = loadDatabase();
     const authHeader = req.headers.authorization || '';
@@ -549,9 +606,19 @@ export function createApp() {
     if (db.revokedSessions.some((r) => r.jti === tokenInfo.jti)) {
       return res.status(401).json({ error: 'Sesi telah diakhiri (keluar). Silakan masuk ulang.' });
     }
+    const minIat = db.minTokenIat?.[tokenInfo.uid];
+    if (minIat && (tokenInfo.iat || 0) < minIat) {
+      return res.status(401).json({ error: 'Sesi telah diatur ulang oleh Admin. Silakan masuk ulang.' });
+    }
     const akun = db.akun.find((a) => a.id === tokenInfo.uid);
     if (!akun) {
       return res.status(401).json({ error: 'Akun pengguna tidak terdaftar.' });
+    }
+    if (akun.mustChangePassword && !MUST_CHANGE_PASS_EXEMPT.has(req.path)) {
+      return res.status(403).json({
+        error: 'Anda wajib mengganti kata sandi sementara sebelum mengakses fitur aplikasi.',
+        code: 'MUST_CHANGE_PASSWORD',
+      });
     }
     req.akun = akun;
     req.tokenInfo = tokenInfo;
@@ -618,7 +685,7 @@ export function createApp() {
     pruneRevokedSessions(db);
     addAudit(db, akun, 'AUTH', 'akun', akun.id, 'Pengguna masuk ke sistem.');
     saveDatabase(db);
-    res.json({ token: signToken(akun.id), user: akun });
+    res.json({ token: signToken(akun.id, db.minTokenIat?.[akun.id] || 0), user: akun });
   });
 
   app.post('/api/auth/register', (req, res) => {
@@ -708,6 +775,37 @@ export function createApp() {
     res.json({ user: req.akun });
   });
 
+  app.post('/api/auth/change-password', requireAuth, (req: AuthedRequest, res) => {
+    const akun = req.akun!;
+    const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Kata sandi saat ini dan kata sandi baru wajib diisi.' });
+    }
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: `Kata sandi baru minimal ${MIN_PASSWORD_LENGTH} karakter.` });
+    }
+    if (newPassword === currentPassword) {
+      return res.status(400).json({ error: 'Kata sandi baru tidak boleh sama dengan kata sandi saat ini.' });
+    }
+
+    const cred = db.credentials.find((c) => c.uid === akun.id || c.email.toLowerCase() === akun.email.toLowerCase());
+    if (!cred || !verifyPassword(currentPassword, cred.passwordHash, cred.salt)) {
+      return res.status(400).json({ error: 'Kata sandi saat ini tidak sesuai.' });
+    }
+
+    const { hash, salt } = hashPassword(newPassword);
+    cred.passwordHash = hash;
+    cred.salt = salt;
+    akun.mustChangePassword = false;
+    if (!db.minTokenIat) db.minTokenIat = {};
+    db.minTokenIat[akun.id] = req.tokenInfo?.iat || Date.now();
+    addAudit(db, akun, 'AUTH', 'akun', akun.id, 'Pengguna mengganti kata sandi akun.');
+    saveDatabase(db);
+    res.json({ user: akun });
+  });
+
   // Pembuatan akun baru oleh Admin BKPSDM
   app.post('/api/admin/akun', requireAuth, (req: AuthedRequest, res) => {
     const actor = req.akun!;
@@ -716,7 +814,9 @@ export function createApp() {
     }
     const email = safeStr(req.body?.email, 160).toLowerCase();
     const displayName = safeStr(req.body?.displayName, 160);
-    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const rawPassword = typeof req.body?.password === 'string' ? req.body.password : '';
+    const wantsTemp = req.body?.generateTempPassword === true || rawPassword === '';
+    const passwordToUse = wantsTemp ? generateTemporaryPassword() : rawPassword;
     const validRoles: UserRole[] = ['admin', 'opd', 'asn', 'pimpinan', 'belum'];
     const role: UserRole = validRoles.includes(req.body?.role as UserRole)
       ? (req.body.role as UserRole)
@@ -730,7 +830,7 @@ export function createApp() {
     if (!displayName) {
       return res.status(400).json({ error: 'Nama tampilan wajib diisi.' });
     }
-    if (password.length < MIN_PASSWORD_LENGTH) {
+    if (!wantsTemp && passwordToUse.length < MIN_PASSWORD_LENGTH) {
       return res.status(400).json({ error: `Kata sandi minimal ${MIN_PASSWORD_LENGTH} karakter.` });
     }
     if (role === 'opd' && !opd) {
@@ -744,7 +844,7 @@ export function createApp() {
     }
 
     const uid = makeId('u');
-    const { hash, salt } = hashPassword(password);
+    const { hash, salt } = hashPassword(passwordToUse);
     const akun: AkunItem = {
       id: uid,
       email,
@@ -752,13 +852,138 @@ export function createApp() {
       role,
       opd,
       nip,
+      mustChangePassword: wantsTemp,
       createdAt: new Date().toISOString(),
     };
     db.akun.push(akun);
     db.credentials.push({ uid, email, passwordHash: hash, salt });
     addAudit(db, actor, 'CREATE', 'akun', uid, `Admin membuat akun ${email} (${role}).`);
     saveDatabase(db);
-    res.status(201).json(akun);
+    res.status(201).json(wantsTemp ? { ...akun, tempPassword: passwordToUse } : akun);
+  });
+
+  // Impor massal akun Pegawai ASN dari .xlsx (dicocokkan berdasarkan NIP)
+  app.post('/api/admin/akun/import', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.akun!;
+    if (actor.role !== 'admin') {
+      return res.status(403).json({ error: 'Hanya Admin BKPSDM yang dapat mengimpor akun Pegawai ASN.' });
+    }
+    const rawRows = Array.isArray(req.body?.rows) ? (req.body.rows as Array<Record<string, unknown>>) : [];
+    if (rawRows.length === 0) {
+      return res.status(400).json({ error: 'Tidak ada baris akun yang dikirim.' });
+    }
+    if (rawRows.length > 3000) {
+      return res.status(400).json({ error: 'Maksimum 3.000 baris per impor akun.' });
+    }
+
+    const pegawaiByNip = new Map<string, PegawaiItem>();
+    for (const p of db.pegawai) {
+      if (p.nip) pegawaiByNip.set(String(p.nip).trim(), p);
+    }
+    const existingEmails = new Set(db.akun.map((a) => a.email.toLowerCase()));
+    const existingAsnNips = new Set(
+      db.akun.filter((a) => a.role === 'asn' && a.nip).map((a) => String(a.nip).trim())
+    );
+
+    let inserted = 0;
+    let skipped = 0;
+    const errors: string[] = [];
+    const createdAccounts: Array<{
+      id: string;
+      nip: string;
+      nama: string;
+      email: string;
+      opd: string;
+      tempPassword: string;
+    }> = [];
+
+    for (let i = 0; i < rawRows.length; i++) {
+      const row = rawRows[i];
+      const nip = safeStr(row?.nip, 30).replace(/[\s']/g, '');
+      const email = safeStr(row?.email, 160).toLowerCase();
+
+      if (!nip || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        skipped += 1;
+        errors.push(`Baris ${i + 1}: NIP kosong atau format email "${email}" tidak valid.`);
+        continue;
+      }
+      const peg = pegawaiByNip.get(nip);
+      if (!peg) {
+        skipped += 1;
+        errors.push(`Baris ${i + 1}: NIP ${nip} tidak ditemukan di data pegawai.`);
+        continue;
+      }
+      if (existingEmails.has(email)) {
+        skipped += 1;
+        errors.push(`Baris ${i + 1}: Email ${email} sudah terdaftar.`);
+        continue;
+      }
+      if (existingAsnNips.has(nip)) {
+        skipped += 1;
+        errors.push(`Baris ${i + 1}: Pegawai NIP ${nip} sudah memiliki akun ASN.`);
+        continue;
+      }
+
+      const uid = makeId('u');
+      const tempPassword = generateTemporaryPassword();
+      const { hash, salt } = hashPassword(tempPassword);
+      const displayName = peg.nama || safeStr(row?.nama, 160) || nip;
+      const newAkun: AkunItem = {
+        id: uid,
+        email,
+        displayName,
+        role: 'asn',
+        opd: peg.opd,
+        nip: peg.nip,
+        mustChangePassword: true,
+        createdAt: new Date().toISOString(),
+      };
+      db.akun.push(newAkun);
+      db.credentials.push({ uid, email, passwordHash: hash, salt });
+      existingEmails.add(email);
+      existingAsnNips.add(nip);
+      inserted += 1;
+      createdAccounts.push({
+        id: uid,
+        nip: peg.nip,
+        nama: displayName,
+        email,
+        opd: peg.opd,
+        tempPassword,
+      });
+    }
+
+    addAudit(db, actor, 'IMPORT', 'akun', 'batch', `Impor akun ASN: ${inserted} dibuat, ${skipped} dilewati.`);
+    saveDatabase(db);
+    res.json({ inserted, skipped, errors, createdAccounts });
+  });
+
+  // Atur ulang kata sandi pengguna oleh Admin BKPSDM
+  app.post('/api/admin/akun/:id/reset-password', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.akun!;
+    if (actor.role !== 'admin') {
+      return res.status(403).json({ error: 'Hanya Admin BKPSDM yang dapat mengatur ulang kata sandi.' });
+    }
+    const targetId = safeStr(req.params.id, 80);
+    const target = db.akun.find((a) => a.id === targetId);
+    if (!target) {
+      return res.status(404).json({ error: 'Akun pengguna tidak ditemukan.' });
+    }
+    const cred = db.credentials.find((c) => c.uid === targetId || c.email.toLowerCase() === target.email.toLowerCase());
+    if (!cred) {
+      return res.status(404).json({ error: 'Kredensial akun tidak ditemukan.' });
+    }
+
+    const tempPassword = generateTemporaryPassword();
+    const { hash, salt } = hashPassword(tempPassword);
+    cred.passwordHash = hash;
+    cred.salt = salt;
+    target.mustChangePassword = true;
+    if (!db.minTokenIat) db.minTokenIat = {};
+    db.minTokenIat[targetId] = targetId === actor.id ? (req.tokenInfo?.iat || Date.now()) : Date.now() + 1;
+    addAudit(db, actor, 'AUTH', 'akun', targetId, `Admin mengatur ulang kata sandi sementara untuk ${target.email}.`);
+    saveDatabase(db);
+    res.json({ user: target, tempPassword });
   });
 
   // --- SCOPED DATA BOOTSTRAP ---
@@ -1629,6 +1854,216 @@ export function createApp() {
       return res.status(403).json({ error: 'Hanya Admin BKPSDM yang dapat mengakses jejak audit.' });
     }
     res.json(db.auditLogs);
+  });
+
+  // --- CADANGAN & PEMULIHAN DATA (ADMIN SAJA) ---
+  app.get('/api/admin/backups', requireAuth, (req: AuthedRequest, res) => {
+    if (req.akun!.role !== 'admin') {
+      return res.status(403).json({ error: 'Hanya Admin BKPSDM yang dapat mengelola cadangan data.' });
+    }
+    res.json({ history: db.backupHistory || [] });
+  });
+
+  app.post('/api/admin/backup/export', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.akun!;
+    if (actor.role !== 'admin') {
+      return res.status(403).json({ error: 'Hanya Admin BKPSDM yang dapat mengunduh cadangan data.' });
+    }
+    const format = req.body?.format === 'xlsx' ? 'xlsx' : 'json';
+    const defaultName = `sibako-dairi-backup-${new Date().toISOString().slice(0, 10)}.${format}`;
+    const fileName = safeStr(req.body?.fileName, 200) || defaultName;
+    const collections = {
+      opd: db.opd,
+      pegawai: db.pegawai,
+      profil: db.profil,
+      kebprio: db.kebprio,
+      program: db.program,
+      idp: db.idp,
+      f8: db.f8,
+      f9: db.f9,
+      tim: db.tim,
+      tugas: db.tugas,
+      forum: db.forum,
+      dok: db.dok,
+      klar: db.klar,
+      attachments: db.attachments,
+    };
+    const totalRows = Object.values(collections).reduce((acc, arr) => acc + arr.length, 0);
+    const historyEntry: BackupHistoryItem = {
+      id: makeId('bak'),
+      createdAt: new Date().toISOString(),
+      actorId: actor.id,
+      actorName: actor.displayName || actor.email,
+      format,
+      fileName,
+      totalRows,
+      notes: `Ekspor cadangan lengkap (${format.toUpperCase()})`,
+    };
+    if (!Array.isArray(db.backupHistory)) db.backupHistory = [];
+    db.backupHistory.unshift(historyEntry);
+    if (db.backupHistory.length > 200) db.backupHistory = db.backupHistory.slice(0, 200);
+    addAudit(
+      db,
+      actor,
+      'CREATE',
+      'riwayat_cadangan',
+      historyEntry.id,
+      `Mengunduh cadangan data (${format.toUpperCase()}, ${totalRows} baris).`
+    );
+    saveDatabase(db);
+    res.json({
+      meta: {
+        app: 'SIBAKO Dairi',
+        exportedAt: new Date().toISOString(),
+        exportedBy: actor.displayName || actor.email,
+        totalRows,
+      },
+      collections,
+      historyEntry,
+    });
+  });
+
+  app.post('/api/admin/backup/restore', requireAuth, (req: AuthedRequest, res) => {
+    const actor = req.akun!;
+    if (actor.role !== 'admin') {
+      return res.status(403).json({ error: 'Hanya Admin BKPSDM yang dapat memulihkan cadangan data.' });
+    }
+    const rawData = req.body?.data as Record<string, unknown> | undefined;
+    if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
+      return res.status(400).json({ error: 'Format data cadangan tidak valid.' });
+    }
+    const collections =
+      rawData.collections && typeof rawData.collections === 'object' && !Array.isArray(rawData.collections)
+        ? (rawData.collections as Record<string, unknown>)
+        : rawData;
+    const expectedKeys = [
+      'opd',
+      'pegawai',
+      'profil',
+      'kebprio',
+      'program',
+      'idp',
+      'f8',
+      'f9',
+      'tim',
+      'tugas',
+      'forum',
+      'dok',
+      'klar',
+    ] as const;
+    if (!expectedKeys.some((k) => Array.isArray(collections[k]))) {
+      return res.status(400).json({
+        error: 'Berkas cadangan tidak memiliki tabel operasional SIBAKO yang dikenali.',
+      });
+    }
+
+    const asArr = <T>(key: string): T[] =>
+      Array.isArray(collections[key]) ? (collections[key] as T[]) : [];
+
+    // Deduplikasi pegawai berdasarkan NIP agar tetap konsisten
+    const seenNip = new Set<string>();
+    const dedupPegawai = asArr<PegawaiItem>('pegawai').filter((p) => {
+      const nip = String(p?.nip || '').trim();
+      if (!nip || seenNip.has(nip)) return false;
+      seenNip.add(nip);
+      return true;
+    });
+    const validPegawaiIds = new Set(dedupPegawai.map((p) => p.id));
+
+    db.opd = asArr<OpdItem>('opd');
+    db.pegawai = dedupPegawai;
+    db.profil = asArr<DatabaseState['profil'][number]>('profil').filter((r) => validPegawaiIds.has(r.pegawaiId));
+    db.kebprio = asArr<KebPrioItem>('kebprio');
+    db.program = asArr<ProgramItem>('program');
+    db.idp = asArr<IdpItem>('idp').filter((r) => validPegawaiIds.has(r.pegawaiId));
+    db.f8 = asArr<DatabaseState['f8'][number]>('f8');
+    db.f9 = asArr<DatabaseState['f9'][number]>('f9').filter((r) => validPegawaiIds.has(r.pegawaiId));
+    db.tim = asArr<DatabaseState['tim'][number]>('tim');
+    db.tugas = asArr<TugasItem>('tugas');
+    db.forum = asArr<DatabaseState['forum'][number]>('forum');
+    db.dok = asArr<DokItem>('dok');
+    db.klar = asArr<KlarItem>('klar');
+    if (Array.isArray(collections.attachments)) {
+      db.attachments = asArr<AttachmentMeta>('attachments');
+    }
+
+    const counts: Record<string, number> = {
+      opd: db.opd.length,
+      pegawai: db.pegawai.length,
+      profil: db.profil.length,
+      kebprio: db.kebprio.length,
+      program: db.program.length,
+      idp: db.idp.length,
+      f8: db.f8.length,
+      f9: db.f9.length,
+      tim: db.tim.length,
+      tugas: db.tugas.length,
+      forum: db.forum.length,
+      dok: db.dok.length,
+      klar: db.klar.length,
+      attachments: db.attachments.length,
+    };
+    const totalRows = Object.values(counts).reduce((a, b) => a + b, 0);
+    const fileName = safeStr(req.body?.fileName, 200) || 'berkas-cadangan';
+    const historyEntry: BackupHistoryItem = {
+      id: makeId('bak'),
+      createdAt: new Date().toISOString(),
+      actorId: actor.id,
+      actorName: actor.displayName || actor.email,
+      format: 'restore',
+      fileName,
+      totalRows,
+      notes: `Pemulihan data dari ${fileName}`,
+    };
+    if (!Array.isArray(db.backupHistory)) db.backupHistory = [];
+    db.backupHistory.unshift(historyEntry);
+    if (db.backupHistory.length > 200) db.backupHistory = db.backupHistory.slice(0, 200);
+    addAudit(
+      db,
+      actor,
+      'IMPORT',
+      'riwayat_cadangan',
+      historyEntry.id,
+      `Memulihkan ${totalRows} baris data operasional dari ${fileName}.`
+    );
+    saveDatabase(db);
+    res.json({ counts, totalRows, historyEntry });
+  });
+
+  // --- NOTIFIKASI EMAIL OPSIONAL (RESEND / BREVO) ---
+  app.get('/api/notifications/email-status', requireAuth, (req: AuthedRequest, res) => {
+    if (req.akun!.role !== 'admin') {
+      return res.status(403).json({ error: 'Hanya Admin BKPSDM yang dapat melihat status pengirim email.' });
+    }
+    res.json(getEmailConfigStatus(activeConf(db)));
+  });
+
+  app.post('/api/notifications/send-email', requireAuth, async (req: AuthedRequest, res, next) => {
+    try {
+      const actor = req.akun!;
+      if (actor.role !== 'admin') {
+        return res.status(403).json({ error: 'Hanya Admin BKPSDM yang dapat mengirim ringkasan notifikasi email.' });
+      }
+      const result = await sendAlertSummaryEmail({
+        conf: activeConf(db),
+        tugas: db.tugas,
+        klar: db.klar,
+      });
+      if (result.sent) {
+        addAudit(
+          db,
+          actor,
+          'CREATE',
+          'notifications',
+          'email',
+          `Mengirim ringkasan notifikasi email ke ${result.recipients} penerima via ${result.provider}.`
+        );
+        saveDatabase(db);
+      }
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
   });
 
   // Pastikan rute /api yang tidak dikenal selalu mengembalikan JSON 404 (tidak jatuh ke SPA HTML)

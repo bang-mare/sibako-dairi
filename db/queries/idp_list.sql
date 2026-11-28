@@ -1,4 +1,4 @@
--- Mengambil seluruh rencana IDP pegawai.
+-- Mengambil daftar rencana IDP pegawai beserta tautan bukti.
 SELECT
   id,
   pegawai_id AS "pegawaiId",
@@ -20,6 +20,8 @@ SELECT
   real_jp::FLOAT8 AS "realJp",
   status_real AS "statusReal",
   dampak,
+  tautan_bukti AS "tautanBukti",
+  keterangan_bukti AS "keteranganBukti",
   demo
 FROM idp
 ORDER BY opd ASC, nama ASC, triwulan ASC;

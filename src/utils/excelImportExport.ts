@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import type { OpdItem, PegawaiItem, UserRole } from '../types/simKompetensi.js';
+import type { AkunItem, OpdItem, PegawaiItem, UserRole } from '../types/simKompetensi.js';
 
 const HEADER_ALIASES: Record<string, string[]> = {
   nama: ['nama', 'nama pegawai', 'nama lengkap'],
@@ -321,4 +321,331 @@ export async function parsePegawaiImportBuffer(params: {
     nBaru,
     nUpd,
   };
+}
+
+// --- IMPOR AKUN PEGAWAI ASN (.XLSX BERDASARKAN NIP) ---
+
+export interface ParsedAkunAsnRow {
+  nip: string;
+  email: string;
+  nama: string;
+  opd: string;
+}
+
+export interface AkunAsnPreviewResult {
+  rows: ParsedAkunAsnRow[];
+  errs: string[];
+  warns: string[];
+}
+
+export function downloadAkunAsnTemplateXlsx(pegawaiList: PegawaiItem[]): void {
+  const wb = XLSX.utils.book_new();
+  const samplePeg = pegawaiList[0];
+  const ws = XLSX.utils.aoa_to_sheet([
+    ['NIP', 'Email', 'Nama (Opsional)'],
+    [
+      samplePeg?.nip || '199001012015011001',
+      'pegawai.contoh@dairikab.go.id',
+      samplePeg?.nama || 'Contoh Pegawai ASN',
+    ],
+  ]);
+
+  for (let r = 1; r <= 3000; r++) {
+    for (let c = 0; c < 3; c++) {
+      const addr = XLSX.utils.encode_cell({ r, c });
+      if (!ws[addr]) {
+        ws[addr] = { t: 's', v: '', z: c === 0 ? '@' : 'General' };
+      } else if (c === 0) {
+        ws[addr].t = 's';
+        ws[addr].z = '@';
+      }
+    }
+  }
+  ws['!ref'] = 'A1:C3001';
+  ws['!cols'] = [{ wch: 24 }, { wch: 36 }, { wch: 30 }];
+  XLSX.utils.book_append_sheet(wb, ws, 'Akun ASN');
+
+  const wsRef = XLSX.utils.aoa_to_sheet([
+    ['NIP', 'Nama Pegawai', 'OPD'],
+    ...pegawaiList.slice(0, 3000).map((p) => [p.nip, p.nama, p.opd]),
+  ]);
+  for (let r = 1; r <= pegawaiList.length; r++) {
+    const addr = XLSX.utils.encode_cell({ r, c: 0 });
+    if (wsRef[addr]) {
+      wsRef[addr].t = 's';
+      wsRef[addr].z = '@';
+    }
+  }
+  wsRef['!cols'] = [{ wch: 24 }, { wch: 32 }, { wch: 36 }];
+  XLSX.utils.book_append_sheet(wb, wsRef, 'Referensi Pegawai');
+
+  const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  triggerBlobDownload(
+    'template-impor-akun-asn.xlsx',
+    new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  );
+}
+
+export function parseAkunAsnImportBuffer(params: {
+  buffer: ArrayBuffer;
+  existingPegawai: PegawaiItem[];
+  existingAkun: AkunItem[];
+}): AkunAsnPreviewResult {
+  const { buffer, existingPegawai, existingAkun } = params;
+  const wb = XLSX.read(buffer, { type: 'array' });
+  const sheetName =
+    wb.SheetNames.find((n) => normHeader(n) === 'akun asn') || wb.SheetNames[0];
+  if (!sheetName) {
+    throw new Error('Berkas tidak memiliki lembar kerja yang dapat dibaca.');
+  }
+  const aoa = XLSX.utils.sheet_to_json<Array<unknown>>(wb.Sheets[sheetName], {
+    header: 1,
+    raw: false,
+    defval: '',
+  });
+
+  let headerIdx = -1;
+  let nipCol = -1;
+  let emailCol = -1;
+  let namaCol = -1;
+
+  for (let i = 0; i < Math.min(aoa.length, 10); i++) {
+    const row = aoa[i] || [];
+    row.forEach((cell, idx) => {
+      const h = normHeader(cell);
+      if (nipCol < 0 && HEADER_ALIASES.nip.includes(h)) nipCol = idx;
+      if (emailCol < 0 && (h === 'email' || h === 'alamat email' || h === 'pos-el')) emailCol = idx;
+      if (namaCol < 0 && (h === 'nama' || h === 'nama (opsional)' || h === 'nama pegawai')) namaCol = idx;
+    });
+    if (nipCol >= 0 && emailCol >= 0) {
+      headerIdx = i;
+      break;
+    }
+    nipCol = -1;
+    emailCol = -1;
+    namaCol = -1;
+  }
+
+  if (headerIdx < 0) {
+    throw new Error('Judul kolom NIP dan Email tidak ditemukan pada 10 baris pertama. Gunakan template.');
+  }
+
+  const pegawaiByNip = new Map<string, PegawaiItem>();
+  for (const p of existingPegawai) {
+    if (p.nip) pegawaiByNip.set(String(p.nip).trim(), p);
+  }
+  const existingEmailSet = new Set(existingAkun.map((a) => a.email.toLowerCase()));
+  const existingAsnNipSet = new Set(
+    existingAkun.filter((a) => a.role === 'asn' && a.nip).map((a) => String(a.nip).trim())
+  );
+
+  const seenFileNip = new Set<string>();
+  const seenFileEmail = new Set<string>();
+  const rows: ParsedAkunAsnRow[] = [];
+  const errs: string[] = [];
+  const warns: string[] = [];
+
+  for (let i = headerIdx + 1; i < aoa.length; i++) {
+    const row = aoa[i] || [];
+    if (!row.some((c) => String(c ?? '').trim() !== '')) continue;
+    const lineNum = i + 1;
+    const nip = String(row[nipCol] ?? '').trim().replace(/[\s']/g, '');
+    const email = String(row[emailCol] ?? '').trim().toLowerCase();
+    const rawNama = namaCol >= 0 ? String(row[namaCol] ?? '').trim() : '';
+
+    if (!nip || !email) {
+      errs.push(`Baris ${lineNum}: NIP atau Email kosong.`);
+      continue;
+    }
+    if (/e\+/i.test(nip) || /^\d+[.,]\d+$/.test(nip)) {
+      errs.push(`Baris ${lineNum}: NIP terbaca sebagai angka ilmiah (${nip}). Format kolom NIP sebagai teks.`);
+      continue;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errs.push(`Baris ${lineNum}: Format email "${email}" tidak valid.`);
+      continue;
+    }
+    if (seenFileNip.has(nip)) {
+      errs.push(`Baris ${lineNum}: NIP ${nip} ganda di dalam berkas.`);
+      continue;
+    }
+    if (seenFileEmail.has(email)) {
+      errs.push(`Baris ${lineNum}: Email ${email} ganda di dalam berkas.`);
+      continue;
+    }
+
+    const peg = pegawaiByNip.get(nip);
+    if (!peg) {
+      errs.push(`Baris ${lineNum}: NIP ${nip} tidak terdaftar pada data Pegawai.`);
+      continue;
+    }
+    if (existingEmailSet.has(email)) {
+      errs.push(`Baris ${lineNum}: Email ${email} sudah digunakan akun lain.`);
+      continue;
+    }
+    if (existingAsnNipSet.has(nip)) {
+      warns.push(`Baris ${lineNum}: Pegawai ${peg.nama} (${nip}) sudah memiliki akun ASN dan akan dilewati.`);
+      continue;
+    }
+
+    seenFileNip.add(nip);
+    seenFileEmail.add(email);
+    rows.push({
+      nip: peg.nip,
+      email,
+      nama: peg.nama || rawNama || peg.nip,
+      opd: peg.opd,
+    });
+  }
+
+  return { rows, errs, warns };
+}
+
+export function exportAkunKredensialXlsx(
+  createdAccounts: Array<{
+    nip: string;
+    nama: string;
+    opd: string;
+    email: string;
+    tempPassword: string;
+  }>
+): void {
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([
+    ['NIP', 'Nama Pegawai', 'OPD', 'Email Masuk', 'Kata Sandi Sementara'],
+    ...createdAccounts.map((a) => [a.nip, a.nama, a.opd, a.email, a.tempPassword]),
+  ]);
+  for (let r = 1; r <= createdAccounts.length; r++) {
+    const addr = XLSX.utils.encode_cell({ r, c: 0 });
+    if (ws[addr]) {
+      ws[addr].t = 's';
+      ws[addr].z = '@';
+    }
+  }
+  ws['!cols'] = [{ wch: 22 }, { wch: 30 }, { wch: 32 }, { wch: 32 }, { wch: 22 }];
+  XLSX.utils.book_append_sheet(wb, ws, 'Kredensial ASN');
+  const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  const dateStr = new Date().toISOString().slice(0, 10);
+  triggerBlobDownload(
+    `kredensial-akun-asn-${dateStr}.xlsx`,
+    new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  );
+}
+
+// --- CADANGAN & PEMULIHAN DATA LENGKAP (.XLSX & .JSON) ---
+
+export const BACKUP_COLLECTION_LABELS: Array<{ key: string; label: string }> = [
+  { key: 'opd', label: 'OPD' },
+  { key: 'pegawai', label: 'Pegawai' },
+  { key: 'profil', label: 'Profil Kesenjangan' },
+  { key: 'kebprio', label: 'Prioritas Kebutuhan' },
+  { key: 'program', label: 'Program HCDP' },
+  { key: 'idp', label: 'IDP Pegawai' },
+  { key: 'f8', label: 'Evaluasi F8' },
+  { key: 'f9', label: 'Dampak F9' },
+  { key: 'tim', label: 'Tim Kerja' },
+  { key: 'tugas', label: 'Jadwal Kerja' },
+  { key: 'forum', label: 'Forum Pengambilan Keputusan' },
+  { key: 'dok', label: 'Pelacak Dokumen & SK' },
+  { key: 'klar', label: 'Log Klarifikasi OPD' },
+  { key: 'attachments', label: 'Metadata Lampiran' },
+];
+
+export function exportFullBackupXlsx(collections: Record<string, unknown[]>, fileName: string): void {
+  const wb = XLSX.utils.book_new();
+  const summaryRows: Array<[string, string, number]> = [];
+
+  for (const { key, label } of BACKUP_COLLECTION_LABELS) {
+    const rows = Array.isArray(collections[key]) ? collections[key] : [];
+    summaryRows.push([key, label, rows.length]);
+    const cleanRows = rows.map((r) => {
+      const obj = (r && typeof r === 'object' ? { ...(r as Record<string, unknown>) } : {}) as Record<string, unknown>;
+      if (Array.isArray(obj.attachments)) {
+        delete obj.attachments;
+      }
+      return obj;
+    });
+    const ws =
+      cleanRows.length > 0
+        ? XLSX.utils.json_to_sheet(cleanRows)
+        : XLSX.utils.aoa_to_sheet([['id']]);
+    XLSX.utils.book_append_sheet(wb, ws, key.slice(0, 31));
+  }
+
+  const wsSum = XLSX.utils.aoa_to_sheet([
+    ['Kode Tabel', 'Nama Koleksi', 'Jumlah Baris'],
+    ...summaryRows,
+  ]);
+  wsSum['!cols'] = [{ wch: 18 }, { wch: 30 }, { wch: 16 }];
+  XLSX.utils.book_append_sheet(wb, wsSum, 'Ringkasan');
+
+  const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  triggerBlobDownload(
+    fileName,
+    new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  );
+}
+
+export async function parseBackupImportFile(file: File): Promise<{
+  collections: Record<string, unknown[]>;
+  counts: Record<string, number>;
+  totalRows: number;
+}> {
+  const lowerName = file.name.toLowerCase();
+  const collections: Record<string, unknown[]> = {};
+
+  if (lowerName.endsWith('.json')) {
+    const text = await file.text();
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new Error('Berkas JSON cadangan tidak dapat dibaca (format JSON tidak valid).');
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Struktur berkas JSON cadangan tidak valid.');
+    }
+    const obj = parsed as Record<string, unknown>;
+    const src =
+      obj.collections && typeof obj.collections === 'object' && !Array.isArray(obj.collections)
+        ? (obj.collections as Record<string, unknown>)
+        : obj;
+
+    for (const { key } of BACKUP_COLLECTION_LABELS) {
+      collections[key] = Array.isArray(src[key]) ? (src[key] as unknown[]) : [];
+    }
+  } else if (lowerName.endsWith('.xlsx')) {
+    const buffer = await file.arrayBuffer();
+    const wb = XLSX.read(buffer, { type: 'array' });
+    for (const { key } of BACKUP_COLLECTION_LABELS) {
+      const sheetName = wb.SheetNames.find((n) => n.toLowerCase() === key.toLowerCase());
+      if (!sheetName) {
+        collections[key] = [];
+        continue;
+      }
+      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheetName], {
+        defval: '',
+      });
+      // Abaikan sheet kosong yang hanya berisi header 'id'
+      collections[key] = rows.filter((r) => r && typeof r.id === 'string' && r.id.trim() !== '');
+    }
+  } else {
+    throw new Error('Pilih berkas cadangan berformat .json atau .xlsx.');
+  }
+
+  const counts: Record<string, number> = {};
+  let totalRows = 0;
+  for (const { key } of BACKUP_COLLECTION_LABELS) {
+    const len = Array.isArray(collections[key]) ? collections[key].length : 0;
+    counts[key] = len;
+    totalRows += len;
+  }
+  const hasAnyOperational = BACKUP_COLLECTION_LABELS.some(
+    ({ key }) => key !== 'attachments' && (counts[key] || 0) > 0
+  );
+  if (!hasAnyOperational && totalRows === 0) {
+    throw new Error('Berkas cadangan kosong atau tidak berisi tabel data operasional SIBAKO.');
+  }
+
+  return { collections, counts, totalRows };
 }

@@ -5,6 +5,7 @@ import type {
   AkunItem,
   AttachmentMeta,
   AuditLogItem,
+  BackupHistoryItem,
   ConfItem,
   DokItem,
   F8Item,
@@ -56,6 +57,8 @@ export interface DatabaseState {
   auditLogs: AuditLogItem[];
   credentials: AuthCredential[];
   revokedSessions: RevokedSession[];
+  backupHistory: BackupHistoryItem[];
+  minTokenIat?: Record<string, number>;
 }
 
 export function hashPassword(password: string, existingSalt?: string): { hash: string; salt: string } {
@@ -201,6 +204,8 @@ export function createSeedDatabase(): DatabaseState {
     ],
     credentials: [],
     revokedSessions: [],
+    backupHistory: [],
+    minTokenIat: {},
   };
 
   bootstrapInitialAdminIfEmpty(state);

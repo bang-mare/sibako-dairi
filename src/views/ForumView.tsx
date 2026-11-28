@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { FileDown, Plus } from 'lucide-react';
+import { ExternalLink, FileDown, Link2, Plus } from 'lucide-react';
 import {
   AttachmentList,
   CardPanel,
@@ -14,6 +14,7 @@ import {
   btnPrimary,
   btnSecondary,
   inputCls,
+  safeHttpUrl,
   selectCls,
 } from '../components/Ui.js';
 import type { AttachmentMeta, DokItem, ForumItem, ScopedDataset } from '../types/simKompetensi.js';
@@ -29,6 +30,7 @@ export function ForumView({
   onDeleteDok,
   onSeedStandardDok,
   onUploadAttachment,
+  onAddEvidenceLink,
   onDownloadAttachment,
   onDeleteAttachment,
   onNotify,
@@ -42,6 +44,11 @@ export function ForumView({
   onDeleteDok: (id: string) => Promise<void>;
   onSeedStandardDok: () => Promise<void>;
   onUploadAttachment: (targetType: 'idp' | 'dok', targetId: string, file: File) => Promise<void>;
+  onAddEvidenceLink: (
+    targetType: 'idp' | 'dok',
+    targetId: string,
+    payload: { tautanBukti: string; fileName?: string; keterangan?: string }
+  ) => Promise<void>;
   onDownloadAttachment: (att: AttachmentMeta) => Promise<void>;
   onDeleteAttachment: (id: string) => Promise<void>;
   onNotify: (msg: string) => void;
@@ -75,6 +82,8 @@ export function ForumView({
     nomor: '',
     tanggal: '',
     catatan: '',
+    tautanBukti: '',
+    keteranganBukti: '',
   });
 
   const sortedForums = useMemo(
@@ -143,7 +152,16 @@ export function ForumView({
 
   const openAddDok = () => {
     setEditingDok(null);
-    setDokForm({ nama: '', jenis: 'SK', status: 'Belum', nomor: '', tanggal: '', catatan: '' });
+    setDokForm({
+      nama: '',
+      jenis: 'SK',
+      status: 'Belum',
+      nomor: '',
+      tanggal: '',
+      catatan: '',
+      tautanBukti: '',
+      keteranganBukti: '',
+    });
     setDokOpen(true);
   };
 
@@ -156,6 +174,8 @@ export function ForumView({
       nomor: d.nomor || '',
       tanggal: d.tanggal || '',
       catatan: d.catatan || '',
+      tautanBukti: d.tautanBukti || '',
+      keteranganBukti: d.keteranganBukti || '',
     });
     setDokOpen(true);
   };
@@ -166,13 +186,23 @@ export function ForumView({
       onNotify('Nama dokumen wajib diisi.');
       return;
     }
+    const cleanLink = dokForm.tautanBukti.trim();
+    if (cleanLink && !safeHttpUrl(cleanLink)) {
+      onNotify('Tautan bukti dokumen harus berupa URL http:// atau https:// yang valid.');
+      return;
+    }
     setBusy(true);
     try {
+      const payload = {
+        ...dokForm,
+        tautanBukti: cleanLink ? safeHttpUrl(cleanLink) : '',
+        keteranganBukti: dokForm.keteranganBukti.trim(),
+      };
       if (editingDok) {
-        await onUpdateDok(editingDok.id, dokForm);
+        await onUpdateDok(editingDok.id, payload);
         onNotify('Status dokumen diperbarui.');
       } else {
-        await onCreateDok(dokForm);
+        await onCreateDok(payload);
         onNotify('Dokumen ditambahkan.');
       }
       setDokOpen(false);
@@ -320,6 +350,7 @@ export function ForumView({
               <tbody className="divide-y divide-slate-100">
                 {data.dok.map((d) => {
                   const atts = data.attachments.filter((a) => a.targetType === 'dok' && a.targetId === d.id);
+                  const directUrl = safeHttpUrl(d.tautanBukti);
                   return (
                     <tr key={d.id} className="hover:bg-slate-50">
                       <td className="py-2.5 px-3 font-semibold text-slate-900">{d.nama}</td>
@@ -331,7 +362,20 @@ export function ForumView({
                         <div>{d.nomor || '–'}</div>
                         <div className="text-slate-500">{d.tanggal || ''}</div>
                       </td>
-                      <td className="py-2.5 px-3">
+                      <td className="py-2.5 px-3 space-y-1.5">
+                        {directUrl && (
+                          <a
+                            href={directUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={d.keteranganBukti || directUrl}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-xs font-medium text-blue-800 hover:underline max-w-[190px]"
+                          >
+                            <Link2 className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{d.keteranganBukti || 'Tautan Bukti'}</span>
+                            <ExternalLink className="w-3 h-3 shrink-0 opacity-70" />
+                          </a>
+                        )}
                         <AttachmentList
                           attachments={atts}
                           canUpload={isAdmin}
@@ -345,8 +389,10 @@ export function ForumView({
                               setUploadingDokId(null);
                             }
                           }}
+                          onAddLink={(payload) => onAddEvidenceLink('dok', d.id, payload)}
                           onDownload={onDownloadAttachment}
                           onDelete={onDeleteAttachment}
+                          onError={onNotify}
                         />
                       </td>
                       <td className="py-2.5 px-3 text-slate-600 text-xs">{d.catatan || '–'}</td>
@@ -581,6 +627,32 @@ export function ForumView({
               type="date"
               value={dokForm.tanggal}
               onChange={(e) => setDokForm({ ...dokForm, tanggal: e.target.value })}
+              className={inputCls}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="dk-link" className="block text-xs font-semibold text-slate-700 mb-1">
+              Tautan Bukti Google Drive / URL Resmi (opsional)
+            </label>
+            <input
+              id="dk-link"
+              type="url"
+              placeholder="https://drive.google.com/..."
+              value={dokForm.tautanBukti}
+              onChange={(e) => setDokForm({ ...dokForm, tautanBukti: e.target.value })}
+              className={inputCls}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="dk-ket" className="block text-xs font-semibold text-slate-700 mb-1">
+              Keterangan Tautan Bukti
+            </label>
+            <input
+              id="dk-ket"
+              type="text"
+              placeholder="Mis. Salinan SK Bupati bertanda tangan"
+              value={dokForm.keteranganBukti}
+              onChange={(e) => setDokForm({ ...dokForm, keteranganBukti: e.target.value })}
               className={inputCls}
             />
           </div>

@@ -98,6 +98,10 @@ export function AlurView({
         f8: data.f8,
         f9: data.f9,
         conf,
+        pegawaiTotal: data.pegawaiTotal ?? data.aggregate.pegawaiTotal,
+        profilTotal: data.profilTotal ?? data.profil.length,
+        idpTotal: data.idpTotal ?? data.aggregate.idpTotal,
+        idpDisetujui: data.aggregate.idpDisetujui,
       }),
     [data, conf]
   );

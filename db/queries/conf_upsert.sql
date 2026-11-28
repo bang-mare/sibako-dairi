@@ -4,14 +4,14 @@ INSERT INTO conf (
   jp_minimum_pns, jp_batas_pppk,
   ambang_tinggi, ambang_sedang, porsi_tinggi, porsi_sedang,
   ambang_f7_sesuai, ambang_f7_tidak, batas_anggaran_f7,
-  ambang_f8_baik, ambang_f9_tinggi, ambang_f9_sedang, alur_surat, allowed_register_domains
+  ambang_f8_baik, ambang_f9_tinggi, ambang_f9_sedang, alur_surat, allowed_register_domains, notif_email_penerima
 )
 VALUES (
   'main', $1, $2, $3, $4, $5,
   $6, $7,
   $8, $9, $10, $11,
   $12, $13, $14,
-  $15, $16, $17, $18, $19
+  $15, $16, $17, $18, $19, $20
 )
 ON CONFLICT (id) DO UPDATE SET
   tahun_awal = EXCLUDED.tahun_awal,
@@ -32,5 +32,6 @@ ON CONFLICT (id) DO UPDATE SET
   ambang_f9_tinggi = EXCLUDED.ambang_f9_tinggi,
   ambang_f9_sedang = EXCLUDED.ambang_f9_sedang,
   alur_surat = EXCLUDED.alur_surat,
-  allowed_register_domains = EXCLUDED.allowed_register_domains
+  allowed_register_domains = EXCLUDED.allowed_register_domains,
+  notif_email_penerima = EXCLUDED.notif_email_penerima
 RETURNING id;

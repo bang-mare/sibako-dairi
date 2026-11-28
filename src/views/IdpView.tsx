@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Download, Plus } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Download, ExternalLink, Link2, Plus } from 'lucide-react';
 import {
   AttachmentList,
   CardPanel,
@@ -16,13 +16,17 @@ import {
   btnPrimary,
   btnSecondary,
   inputCls,
+  safeHttpUrl,
   selectCls,
 } from '../components/Ui.js';
+import { dataProvider } from '../services/dataProvider.js';
 import type {
   AspekPengembangan,
   AttachmentMeta,
   IdpItem,
+  IdpPagedResponse,
   LevelKompetensi,
+  PegawaiItem,
   ScopedDataset,
 } from '../types/simKompetensi.js';
 import {
@@ -37,12 +41,48 @@ import { exportCsvFile, exportXlsxFile } from '../utils/excelImportExport.js';
 
 const PAGE_SIZE = 50;
 
+function computeFallbackIdpMeta(items: IdpItem[], totalOverride?: number): Omit<IdpPagedResponse, 'items' | 'page' | 'pageSize'> {
+  const approved = items.filter((i) => i.keputusan === 'Disetujui');
+  const jpRencana = approved.reduce((a, i) => a + num(i.jp), 0);
+  const jpReal = approved.reduce((a, i) => a + num(i.realJp), 0);
+  const recapLevel = LEVELS.map((lvl) => {
+    const list = approved.filter((i) => i.level === lvl);
+    return {
+      level: lvl,
+      count: list.length,
+      jr: list.reduce((a, i) => a + num(i.jp), 0),
+      jl: list.reduce((a, i) => a + num(i.realJp), 0),
+    };
+  });
+  const map = new Map<string, { count: number; jr: number; jl: number }>();
+  for (const i of approved) {
+    const k = i.kelompok?.trim() || '(belum diisi)';
+    const cur = map.get(k) || { count: 0, jr: 0, jl: 0 };
+    cur.count += 1;
+    cur.jr += num(i.jp);
+    cur.jl += num(i.realJp);
+    map.set(k, cur);
+  }
+  return {
+    total: totalOverride ?? items.length,
+    summary: {
+      total: totalOverride ?? items.length,
+      approved: approved.length,
+      jpRencana,
+      jpReal,
+    },
+    recapLevel,
+    recapKelompok: Array.from(map.entries()).map(([kelompok, v]) => ({ kelompok, ...v })),
+  };
+}
+
 export function IdpView({
   data,
   onCreate,
   onUpdate,
   onDelete,
   onUploadAttachment,
+  onAddEvidenceLink,
   onDownloadAttachment,
   onDeleteAttachment,
   onNotify,
@@ -52,6 +92,11 @@ export function IdpView({
   onUpdate: (id: string, item: Partial<IdpItem>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onUploadAttachment: (targetType: 'idp' | 'dok', targetId: string, file: File) => Promise<void>;
+  onAddEvidenceLink: (
+    targetType: 'idp' | 'dok',
+    targetId: string,
+    payload: { tautanBukti: string; fileName?: string; keterangan?: string }
+  ) => Promise<void>;
   onDownloadAttachment: (att: AttachmentMeta) => Promise<void>;
   onDeleteAttachment: (id: string) => Promise<void>;
   onNotify: (msg: string) => void;
@@ -63,13 +108,25 @@ export function IdpView({
 
   const [levelFilter, setLevelFilter] = useState('');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
+
+  const initialMeta = computeFallbackIdpMeta(data.idp, data.idpTotal ?? data.idp.length);
+  const [rows, setRows] = useState<IdpItem[]>(data.idp);
+  const [totalRows, setTotalRows] = useState<number>(initialMeta.total);
+  const [summary, setSummary] = useState(initialMeta.summary);
+  const [recapLevel, setRecapLevel] = useState(initialMeta.recapLevel);
+  const [recapKelompok, setRecapKelompok] = useState(initialMeta.recapKelompok);
+  const [exporting, setExporting] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<IdpItem | null>(null);
   const [deleting, setDeleting] = useState<IdpItem | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
+
+  const [pegSearch, setPegSearch] = useState('');
+  const [pegChoices, setPegChoices] = useState<PegawaiItem[]>(data.pegawai);
 
   const [form, setForm] = useState({
     pegawaiId: '',
@@ -88,52 +145,83 @@ export function IdpView({
     realJp: '' as number | '',
     statusReal: '',
     dampak: '',
+    tautanBukti: '',
+    keteranganBukti: '',
   });
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return data.idp.filter((i) => {
-      if (levelFilter && i.level !== levelFilter) return false;
-      if (q && !`${i.nama} ${i.opd} ${i.kompetensi} ${i.kelompok || ''}`.toLowerCase().includes(q)) {
-        return false;
-      }
-      return true;
-    });
-  }, [data.idp, levelFilter, search]);
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => clearTimeout(t);
+  }, [search]);
 
-  const approved = useMemo(() => filtered.filter((i) => i.keputusan === 'Disetujui'), [filtered]);
-  const jpRencana = approved.reduce((a, i) => a + num(i.jp), 0);
-  const jpReal = approved.reduce((a, i) => a + num(i.realJp), 0);
+  useEffect(() => {
+    let cancelled = false;
+    dataProvider
+      .listIdp({
+        page,
+        pageSize: PAGE_SIZE,
+        search: debouncedSearch,
+        level: levelFilter,
+      })
+      .then((res) => {
+        if (!cancelled) {
+          setRows(res.items);
+          setTotalRows(res.total);
+          setSummary(res.summary);
+          setRecapLevel(res.recapLevel);
+          setRecapKelompok(res.recapKelompok);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          if (!debouncedSearch && !levelFilter && page === 1) {
+            const fb = computeFallbackIdpMeta(data.idp, data.idpTotal ?? data.idp.length);
+            setRows(data.idp);
+            setTotalRows(fb.total);
+            setSummary(fb.summary);
+            setRecapLevel(fb.recapLevel);
+            setRecapKelompok(fb.recapKelompok);
+          } else {
+            onNotify(err instanceof Error ? err.message : 'Gagal memuat daftar IDP.');
+          }
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearch, levelFilter, page, data.idp, data.idpTotal, onNotify]);
 
-  const recapLevel = useMemo(
-    () =>
-      LEVELS.map((lvl) => {
-        const list = approved.filter((i) => i.level === lvl);
-        const jr = list.reduce((a, i) => a + num(i.jp), 0);
-        const jl = list.reduce((a, i) => a + num(i.realJp), 0);
-        return { level: lvl, count: list.length, jr, jl };
-      }),
-    [approved]
-  );
-
-  const recapKelompok = useMemo(() => {
-    const map = new Map<string, { count: number; jr: number; jl: number }>();
-    for (const i of approved) {
-      const k = i.kelompok?.trim() || '(belum diisi)';
-      const cur = map.get(k) || { count: 0, jr: 0, jl: 0 };
-      cur.count += 1;
-      cur.jr += num(i.jp);
-      cur.jl += num(i.realJp);
-      map.set(k, cur);
+  useEffect(() => {
+    if (!formOpen || isAsn || editing) return;
+    const q = pegSearch.trim();
+    if (!q) {
+      setPegChoices(data.pegawai);
+      return;
     }
-    return Array.from(map.entries());
-  }, [approved]);
+    let cancelled = false;
+    const t = setTimeout(() => {
+      dataProvider
+        .lookupPegawai({ search: q, limit: 50 })
+        .then((items) => {
+          if (!cancelled) setPegChoices(items);
+        })
+        .catch(() => {
+          // keep current options
+        });
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [formOpen, isAsn, editing, pegSearch, data.pegawai]);
 
-  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)));
-  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const safePage = Math.min(page, Math.max(1, Math.ceil(totalRows / PAGE_SIZE)));
+  const paged = rows;
 
   const openAdd = () => {
     setEditing(null);
+    setPegSearch('');
+    setPegChoices(data.pegawai);
     setForm({
       pegawaiId: data.pegawai[0]?.id || '',
       kompetensi: '',
@@ -151,12 +239,16 @@ export function IdpView({
       realJp: '',
       statusReal: '',
       dampak: '',
+      tautanBukti: '',
+      keteranganBukti: '',
     });
     setFormOpen(true);
   };
 
   const openEdit = (i: IdpItem) => {
     setEditing(i);
+    setPegSearch('');
+    setPegChoices(data.pegawai);
     setForm({
       pegawaiId: i.pegawaiId,
       kompetensi: i.kompetensi,
@@ -174,6 +266,8 @@ export function IdpView({
       realJp: i.realJp === '' || i.realJp === undefined ? '' : num(i.realJp),
       statusReal: i.statusReal || '',
       dampak: i.dampak || '',
+      tautanBukti: i.tautanBukti || '',
+      keteranganBukti: i.keteranganBukti || '',
     });
     setFormOpen(true);
   };
@@ -182,6 +276,11 @@ export function IdpView({
     e.preventDefault();
     if (!form.pegawaiId || !form.kompetensi.trim()) {
       onNotify('Pegawai dan kompetensi wajib diisi.');
+      return;
+    }
+    const cleanLink = form.tautanBukti.trim();
+    if (cleanLink && !safeHttpUrl(cleanLink)) {
+      onNotify('Tautan bukti harus berupa URL http:// atau https:// yang valid.');
       return;
     }
     setBusy(true);
@@ -201,8 +300,14 @@ export function IdpView({
             realJp: form.realJp,
             statusReal: form.statusReal,
             dampak: form.dampak,
+            tautanBukti: cleanLink ? safeHttpUrl(cleanLink) : '',
+            keteranganBukti: form.keteranganBukti.trim(),
           }
-        : form;
+        : {
+            ...form,
+            tautanBukti: cleanLink ? safeHttpUrl(cleanLink) : '',
+            keteranganBukti: form.keteranganBukti.trim(),
+          };
 
       if (editing) {
         await onUpdate(editing.id, payload);
@@ -234,24 +339,57 @@ export function IdpView({
     'Verifikasi',
     'Realisasi JP',
     'Status Realisasi',
+    'Tautan Bukti',
   ];
-  const exportRows = () =>
-    filtered.map((i) => [
-      i.nama,
-      i.nip,
-      i.opd,
-      i.kompetensi,
-      i.bentuk,
-      metodeSaran(i.bentuk),
-      i.kelompok || '',
-      i.skp || '',
-      num(i.jp),
-      i.triwulan,
-      i.level,
-      i.keputusan,
-      i.realJp === '' || i.realJp === undefined ? '' : num(i.realJp),
-      i.statusReal || '',
-    ]);
+
+  const handleExportAll = async (format: 'csv' | 'xlsx') => {
+    setExporting(true);
+    try {
+      let allItems = rows;
+      if (totalRows > rows.length || page > 1) {
+        const collected: IdpItem[] = [];
+        const batchSize = 200;
+        const maxPages = Math.max(1, Math.ceil(totalRows / batchSize));
+        for (let pIdx = 1; pIdx <= maxPages; pIdx++) {
+          const res = await dataProvider.listIdp({
+            page: pIdx,
+            pageSize: batchSize,
+            search: debouncedSearch,
+            level: levelFilter,
+          });
+          collected.push(...res.items);
+          if (collected.length >= res.total || res.items.length === 0) break;
+        }
+        allItems = collected;
+      }
+      const mapped = allItems.map((i) => [
+        i.nama,
+        i.nip,
+        i.opd,
+        i.kompetensi,
+        i.bentuk,
+        metodeSaran(i.bentuk),
+        i.kelompok || '',
+        i.skp || '',
+        num(i.jp),
+        i.triwulan,
+        i.level,
+        i.keputusan,
+        i.realJp === '' || i.realJp === undefined ? '' : num(i.realJp),
+        i.statusReal || '',
+        i.tautanBukti || '',
+      ]);
+      if (format === 'csv') {
+        exportCsvFile('idp-pegawai.csv', exportHeads, mapped);
+      } else {
+        exportXlsxFile('idp-pegawai.xlsx', 'IDP Pegawai', exportHeads, mapped);
+      }
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal mengekspor data IDP.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div>
@@ -268,7 +406,8 @@ export function IdpView({
             )}
             <button
               type="button"
-              onClick={() => exportCsvFile('idp-pegawai.csv', exportHeads, exportRows())}
+              disabled={exporting}
+              onClick={() => handleExportAll('csv')}
               className={btnSecondary}
             >
               <Download className="w-4 h-4" />
@@ -276,7 +415,8 @@ export function IdpView({
             </button>
             <button
               type="button"
-              onClick={() => exportXlsxFile('idp-pegawai.xlsx', 'IDP Pegawai', exportHeads, exportRows())}
+              disabled={exporting}
+              onClick={() => handleExportAll('xlsx')}
               className={btnSecondary}
             >
               <Download className="w-4 h-4" />
@@ -295,18 +435,18 @@ export function IdpView({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
         <KpiCard
           label="Rencana Disetujui"
-          value={`${approved.length}/${filtered.length}`}
+          value={`${fmtN(summary.approved)}/${fmtN(summary.total)}`}
           hint="dari total rencana IDP sesuai filter"
         />
         <KpiCard
           label="Realisasi JP (Disetujui)"
-          value={fmtPct(jpReal, jpRencana)}
-          hint={`${fmtN(jpReal)} dari ${fmtN(jpRencana)} JP rencana`}
+          value={fmtPct(summary.jpReal, summary.jpRencana)}
+          hint={`${fmtN(summary.jpReal)} dari ${fmtN(summary.jpRencana)} JP rencana`}
         />
         <KpiCard
           label="Total Lampiran Bukti"
           value={data.attachments.filter((a) => a.targetType === 'idp').length}
-          hint="berkas sertifikat / laporan terunggah"
+          hint="tautan Drive / berkas terunggah"
         />
       </div>
 
@@ -351,9 +491,9 @@ export function IdpView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {recapKelompok.map(([k, v]) => (
-                    <tr key={k}>
-                      <td className="py-2 px-3 font-medium text-slate-900">{k}</td>
+                  {recapKelompok.map((v) => (
+                    <tr key={v.kelompok}>
+                      <td className="py-2 px-3 font-medium text-slate-900">{v.kelompok}</td>
                       <td className="py-2 px-3 text-right">{v.count}</td>
                       <td className="py-2 px-3 text-right">{fmtN(v.jr)}</td>
                       <td className="py-2 px-3 text-right">{fmtN(v.jl)}</td>
@@ -412,7 +552,7 @@ export function IdpView({
                     <th className="py-2.5 px-3">Tw / Level</th>
                     <th className="py-2.5 px-3">Verifikasi</th>
                     <th className="py-2.5 px-3">Realisasi</th>
-                    <th className="py-2.5 px-3">Bukti Berkas</th>
+                    <th className="py-2.5 px-3">Bukti & Tautan</th>
                     {(isAdmin || isAsn) && <th className="py-2.5 px-3 text-right">Aksi</th>}
                   </tr>
                 </thead>
@@ -420,6 +560,7 @@ export function IdpView({
                   {paged.map((i) => {
                     const canRowMutate = isAdmin || (isAsn && i.nip === data.me.nip);
                     const atts = data.attachments.filter((a) => a.targetType === 'idp' && a.targetId === i.id);
+                    const directUrl = safeHttpUrl(i.tautanBukti);
                     return (
                       <tr key={i.id} className="hover:bg-slate-50">
                         <td className="py-2.5 px-3">
@@ -455,7 +596,20 @@ export function IdpView({
                             </div>
                           )}
                         </td>
-                        <td className="py-2.5 px-3">
+                        <td className="py-2.5 px-3 space-y-1.5">
+                          {directUrl && (
+                            <a
+                              href={directUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={i.keteranganBukti || directUrl}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-xs font-medium text-blue-800 hover:underline max-w-[190px]"
+                            >
+                              <Link2 className="w-3 h-3 shrink-0" />
+                              <span className="truncate">{i.keteranganBukti || 'Tautan Bukti'}</span>
+                              <ExternalLink className="w-3 h-3 shrink-0 opacity-70" />
+                            </a>
+                          )}
                           <AttachmentList
                             attachments={atts}
                             canUpload={canRowMutate}
@@ -469,8 +623,10 @@ export function IdpView({
                                 setUploadingId(null);
                               }
                             }}
+                            onAddLink={(payload) => onAddEvidenceLink('idp', i.id, payload)}
                             onDownload={onDownloadAttachment}
                             onDelete={onDeleteAttachment}
+                            onError={onNotify}
                           />
                         </td>
                         {(isAdmin || isAsn) && (
@@ -494,7 +650,7 @@ export function IdpView({
               </table>
             </TableScroll>
             <PaginationBar
-              total={filtered.length}
+              total={totalRows}
               page={safePage}
               pageSize={PAGE_SIZE}
               onPageChange={setPage}
@@ -512,10 +668,20 @@ export function IdpView({
         maxWidth="max-w-2xl"
       >
         <form onSubmit={handleSave} className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div className="sm:col-span-2">
-            <label htmlFor="idp-peg" className="block text-xs font-semibold text-slate-700 mb-1">
+          <div className="sm:col-span-2 space-y-2">
+            <label htmlFor="idp-peg" className="block text-xs font-semibold text-slate-700">
               Pegawai *
             </label>
+            {!isAsn && !editing && (
+              <input
+                type="search"
+                value={pegSearch}
+                onChange={(e) => setPegSearch(e.target.value)}
+                placeholder="Cari nama atau NIP pegawai..."
+                className={inputCls}
+                aria-label="Cari pegawai untuk IDP"
+              />
+            )}
             <select
               id="idp-peg"
               required
@@ -525,9 +691,14 @@ export function IdpView({
               className={selectCls}
             >
               <option value="">Pilih pegawai</option>
-              {data.pegawai.map((p) => (
+              {editing && !pegChoices.some((p) => p.id === editing.pegawaiId) && (
+                <option value={editing.pegawaiId}>
+                  {editing.nama} – {editing.opd}
+                </option>
+              )}
+              {pegChoices.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.nama} – {p.opd}
+                  {p.nama} ({p.nip}) – {p.opd}
                 </option>
               ))}
             </select>
@@ -711,6 +882,32 @@ export function IdpView({
               type="text"
               value={form.dampak}
               onChange={(e) => setForm({ ...form, dampak: e.target.value })}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label htmlFor="idp-tautan" className="block text-xs font-semibold text-slate-700 mb-1">
+              Tautan Bukti Google Drive / URL Resmi (opsional)
+            </label>
+            <input
+              id="idp-tautan"
+              type="url"
+              placeholder="https://drive.google.com/..."
+              value={form.tautanBukti}
+              onChange={(e) => setForm({ ...form, tautanBukti: e.target.value })}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label htmlFor="idp-ketb" className="block text-xs font-semibold text-slate-700 mb-1">
+              Keterangan Tautan Bukti (opsional)
+            </label>
+            <input
+              id="idp-ketb"
+              type="text"
+              placeholder="Contoh: Sertifikat pelatihan / SK kegiatan"
+              value={form.keteranganBukti}
+              onChange={(e) => setForm({ ...form, keteranganBukti: e.target.value })}
               className={inputCls}
             />
           </div>

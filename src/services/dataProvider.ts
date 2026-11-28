@@ -1,11 +1,17 @@
 import type {
   AkunItem,
+  AsnAccountImportResult,
   AttachmentMeta,
   AuditLogItem,
   AuthPublicConfig,
   AuthSession,
+  BackupHistoryItem,
   CollectionName,
+  EmailConfigStatus,
+  IdpPagedResponse,
+  PagedResponse,
   PegawaiItem,
+  ProfilItem,
   ScopedDataset,
   UserRole,
 } from '../types/simKompetensi.js';
@@ -29,13 +35,38 @@ export interface IDataProvider {
   createAccount(payload: {
     email: string;
     displayName: string;
-    password: string;
+    password?: string;
+    generateTempPassword?: boolean;
     role: UserRole;
     opd?: string;
     nip?: string;
-  }): Promise<AkunItem>;
+  }): Promise<AkunItem & { tempPassword?: string }>;
+  importAsnAccounts(rows: Array<{ nip: string; email: string; nama?: string }>): Promise<AsnAccountImportResult>;
+  resetAccountPassword(id: string): Promise<{ user: AkunItem; tempPassword: string }>;
+  changePassword(currentPassword: string, newPassword: string): Promise<{ user: AkunItem }>;
   getMe(): Promise<AkunItem>;
   loadScopedData(): Promise<ScopedDataset>;
+  listPegawai(params: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    opd?: string;
+    status?: string;
+  }): Promise<PagedResponse<PegawaiItem>>;
+  lookupPegawai(params?: { search?: string; opd?: string; limit?: number }): Promise<PegawaiItem[]>;
+  listProfil(params: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    opd?: string;
+  }): Promise<PagedResponse<ProfilItem>>;
+  listIdp(params: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    level?: string;
+    opd?: string;
+  }): Promise<IdpPagedResponse>;
   createItem<T extends Record<string, unknown>>(col: CollectionName, data: T): Promise<T & { id: string }>;
   updateItem<T extends Record<string, unknown>>(
     col: CollectionName,
@@ -57,9 +88,39 @@ export interface IDataProvider {
     targetId: string;
     file: File;
   }): Promise<AttachmentMeta>;
+  addEvidenceLink(payload: {
+    targetType: 'idp' | 'dok';
+    targetId: string;
+    tautanBukti: string;
+    keterangan?: string;
+    fileName?: string;
+  }): Promise<AttachmentMeta>;
   downloadAttachment(att: AttachmentMeta): Promise<void>;
   deleteAttachment(id: string): Promise<void>;
   getAuditLogs(): Promise<AuditLogItem[]>;
+  listBackups(): Promise<{ history: BackupHistoryItem[] }>;
+  exportBackup(
+    format: 'json' | 'xlsx',
+    fileName?: string
+  ): Promise<{
+    meta: Record<string, unknown>;
+    collections: Record<string, unknown[]>;
+    historyEntry: BackupHistoryItem;
+  }>;
+  restoreBackup(
+    data: unknown,
+    fileName: string
+  ): Promise<{ counts: Record<string, number>; totalRows: number; historyEntry: BackupHistoryItem }>;
+  getEmailStatus(): Promise<EmailConfigStatus>;
+  sendNotificationEmail(): Promise<{
+    sent: boolean;
+    mode: 'email' | 'in-app-only';
+    provider: EmailConfigStatus['provider'];
+    recipients: number;
+    overdueCount: number;
+    openKlarCount: number;
+    message: string;
+  }>;
   setToken(token: string | null): void;
 }
 
@@ -137,14 +198,38 @@ class ServerDataProvider implements IDataProvider {
   async createAccount(payload: {
     email: string;
     displayName: string;
-    password: string;
+    password?: string;
+    generateTempPassword?: boolean;
     role: UserRole;
     opd?: string;
     nip?: string;
-  }): Promise<AkunItem> {
-    return this.request<AkunItem>('/api/admin/akun', {
+  }): Promise<AkunItem & { tempPassword?: string }> {
+    return this.request<AkunItem & { tempPassword?: string }>('/api/admin/akun', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  }
+
+  async importAsnAccounts(
+    rows: Array<{ nip: string; email: string; nama?: string }>
+  ): Promise<AsnAccountImportResult> {
+    return this.request<AsnAccountImportResult>('/api/admin/akun/import', {
+      method: 'POST',
+      body: JSON.stringify({ rows }),
+    });
+  }
+
+  async resetAccountPassword(id: string): Promise<{ user: AkunItem; tempPassword: string }> {
+    return this.request<{ user: AkunItem; tempPassword: string }>(
+      `/api/admin/akun/${encodeURIComponent(id)}/reset-password`,
+      { method: 'POST' }
+    );
+  }
+
+  async changePassword(currentPassword: string, newPassword: string): Promise<{ user: AkunItem }> {
+    return this.request<{ user: AkunItem }>('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
     });
   }
 
@@ -155,6 +240,48 @@ class ServerDataProvider implements IDataProvider {
 
   async loadScopedData(): Promise<ScopedDataset> {
     return this.request<ScopedDataset>('/api/data');
+  }
+
+  private buildQuery(params: Record<string, string | number | undefined>): string {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== '') qs.set(k, String(v));
+    }
+    const str = qs.toString();
+    return str ? `?${str}` : '';
+  }
+
+  async listPegawai(params: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    opd?: string;
+    status?: string;
+  }): Promise<PagedResponse<PegawaiItem>> {
+    return this.request<PagedResponse<PegawaiItem>>(`/api/pegawai${this.buildQuery(params)}`);
+  }
+
+  async lookupPegawai(params: { search?: string; opd?: string; limit?: number } = {}): Promise<PegawaiItem[]> {
+    return this.request<PegawaiItem[]>(`/api/pegawai/lookup${this.buildQuery(params)}`);
+  }
+
+  async listProfil(params: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    opd?: string;
+  }): Promise<PagedResponse<ProfilItem>> {
+    return this.request<PagedResponse<ProfilItem>>(`/api/profil${this.buildQuery(params)}`);
+  }
+
+  async listIdp(params: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    level?: string;
+    opd?: string;
+  }): Promise<IdpPagedResponse> {
+    return this.request<IdpPagedResponse>(`/api/idp${this.buildQuery(params)}`);
   }
 
   async createItem<T extends Record<string, unknown>>(col: CollectionName, data: T): Promise<T & { id: string }> {
@@ -234,6 +361,26 @@ class ServerDataProvider implements IDataProvider {
     );
   }
 
+  async addEvidenceLink(payload: {
+    targetType: 'idp' | 'dok';
+    targetId: string;
+    tautanBukti: string;
+    keterangan?: string;
+    fileName?: string;
+  }): Promise<AttachmentMeta> {
+    return this.request<AttachmentMeta>(
+      `/api/attachments/${payload.targetType}/${encodeURIComponent(payload.targetId)}/link`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          tautanBukti: payload.tautanBukti,
+          keterangan: payload.keterangan || '',
+          fileName: payload.fileName || '',
+        }),
+      }
+    );
+  }
+
   async downloadAttachment(att: AttachmentMeta): Promise<void> {
     const headers = new Headers();
     if (this.token) {
@@ -260,6 +407,50 @@ class ServerDataProvider implements IDataProvider {
 
   async getAuditLogs(): Promise<AuditLogItem[]> {
     return this.request<AuditLogItem[]>('/api/audit');
+  }
+
+  async listBackups(): Promise<{ history: BackupHistoryItem[] }> {
+    return this.request<{ history: BackupHistoryItem[] }>('/api/admin/backups');
+  }
+
+  async exportBackup(
+    format: 'json' | 'xlsx',
+    fileName?: string
+  ): Promise<{
+    meta: Record<string, unknown>;
+    collections: Record<string, unknown[]>;
+    historyEntry: BackupHistoryItem;
+  }> {
+    return this.request('/api/admin/backup/export', {
+      method: 'POST',
+      body: JSON.stringify({ format, fileName }),
+    });
+  }
+
+  async restoreBackup(
+    data: unknown,
+    fileName: string
+  ): Promise<{ counts: Record<string, number>; totalRows: number; historyEntry: BackupHistoryItem }> {
+    return this.request('/api/admin/backup/restore', {
+      method: 'POST',
+      body: JSON.stringify({ data, fileName }),
+    });
+  }
+
+  async getEmailStatus(): Promise<EmailConfigStatus> {
+    return this.request<EmailConfigStatus>('/api/notifications/email-status');
+  }
+
+  async sendNotificationEmail(): Promise<{
+    sent: boolean;
+    mode: 'email' | 'in-app-only';
+    provider: EmailConfigStatus['provider'];
+    recipients: number;
+    overdueCount: number;
+    openKlarCount: number;
+    message: string;
+  }> {
+    return this.request('/api/notifications/send-email', { method: 'POST' });
   }
 }
 

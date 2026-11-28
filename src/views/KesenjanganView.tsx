@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Download, Plus } from 'lucide-react';
 import {
   CardPanel,
@@ -17,6 +17,7 @@ import {
   inputCls,
   selectCls,
 } from '../components/Ui.js';
+import { dataProvider } from '../services/dataProvider.js';
 import type {
   AspekPengembangan,
   F3Row,
@@ -24,12 +25,14 @@ import type {
   KebPrioItem,
   KlarItem,
   LevelKompetensi,
+  PegawaiItem,
   ProfilItem,
   ScopedDataset,
 } from '../types/simKompetensi.js';
 import {
   ASPEK_PENGEMBANGAN,
   computeF3,
+  fmtN,
   JENIS_KOMPETENSI,
   kategoriSkor,
   LEVELS,
@@ -66,12 +69,17 @@ export function KesenjanganView({
   const conf = mergeConf(data.conf[0]);
   const [tab, setTab] = useState<'f3' | 'profil' | 'klar'>('f3');
   const [profilSearch, setProfilSearch] = useState('');
+  const [debouncedProfilSearch, setDebouncedProfilSearch] = useState('');
   const [profilPage, setProfilPage] = useState(1);
+  const [profilRows, setProfilRows] = useState<ProfilItem[]>(data.profil);
+  const [profilTotal, setProfilTotal] = useState<number>(data.profilTotal ?? data.profil.length);
 
-  // Profil form
+  // Profil form + searchable employee lookup
   const [profilOpen, setProfilOpen] = useState(false);
   const [editingProfil, setEditingProfil] = useState<ProfilItem | null>(null);
   const [deletingProfil, setDeletingProfil] = useState<ProfilItem | null>(null);
+  const [pegSearch, setPegSearch] = useState('');
+  const [pegChoices, setPegChoices] = useState<PegawaiItem[]>(data.pegawai);
   const [profilForm, setProfilForm] = useState({
     pegawaiId: '',
     kebutuhan: '',
@@ -103,24 +111,74 @@ export function KesenjanganView({
 
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedProfilSearch(profilSearch.trim()), 250);
+    return () => clearTimeout(t);
+  }, [profilSearch]);
+
+  useEffect(() => {
+    if (!debouncedProfilSearch && profilPage === 1) {
+      setProfilRows(data.profil);
+      setProfilTotal(data.profilTotal ?? data.profil.length);
+      return;
+    }
+    let cancelled = false;
+    dataProvider
+      .listProfil({
+        page: profilPage,
+        pageSize: PAGE_SIZE,
+        search: debouncedProfilSearch,
+      })
+      .then((res) => {
+        if (!cancelled) {
+          setProfilRows(res.items);
+          setProfilTotal(res.total);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          onNotify(err instanceof Error ? err.message : 'Gagal memuat halaman profil.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedProfilSearch, profilPage, data.profil, data.profilTotal, onNotify]);
+
+  useEffect(() => {
+    if (!profilOpen) return;
+    const q = pegSearch.trim();
+    if (!q) {
+      setPegChoices(data.pegawai);
+      return;
+    }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      dataProvider
+        .lookupPegawai({ search: q, limit: 50 })
+        .then((items) => {
+          if (!cancelled) setPegChoices(items);
+        })
+        .catch(() => {
+          // fallback keep existing choices
+        });
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [profilOpen, pegSearch, data.pegawai]);
+
   const f3Result = useMemo(
-    () => computeF3(data.profil, data.opd, data.kebprio, conf),
-    [data.profil, data.opd, data.kebprio, conf]
+    () => data.f3Summary || computeF3(data.profil, data.opd, data.kebprio, conf),
+    [data.f3Summary, data.profil, data.opd, data.kebprio, conf]
   );
 
   const canEditProfil = role === 'admin' || role === 'opd';
   const canSetPrio = role === 'admin' || role === 'pimpinan';
 
-  const filteredProfil = useMemo(() => {
-    const q = profilSearch.trim().toLowerCase();
-    return data.profil.filter((p) => {
-      if (!q) return true;
-      return `${p.nama} ${p.opd} ${p.kebutuhan}`.toLowerCase().includes(q);
-    });
-  }, [data.profil, profilSearch]);
-
-  const safeProfilPage = Math.min(profilPage, Math.max(1, Math.ceil(filteredProfil.length / PAGE_SIZE)));
-  const pagedProfil = filteredProfil.slice((safeProfilPage - 1) * PAGE_SIZE, safeProfilPage * PAGE_SIZE);
+  const safeProfilPage = Math.min(profilPage, Math.max(1, Math.ceil(profilTotal / PAGE_SIZE)));
+  const pagedProfil = profilRows;
 
   const opdChoices = useMemo(() => {
     if (role === 'opd' && data.me.opd) return [data.me.opd];
@@ -129,6 +187,8 @@ export function KesenjanganView({
 
   const openAddProfil = () => {
     setEditingProfil(null);
+    setPegSearch('');
+    setPegChoices(data.pegawai);
     setProfilForm({
       pegawaiId: data.pegawai[0]?.id || '',
       kebutuhan: '',
@@ -144,6 +204,8 @@ export function KesenjanganView({
 
   const openEditProfil = (item: ProfilItem) => {
     setEditingProfil(item);
+    setPegSearch('');
+    setPegChoices(data.pegawai);
     setProfilForm({
       pegawaiId: item.pegawaiId,
       kebutuhan: item.kebutuhan,
@@ -319,9 +381,9 @@ export function KesenjanganView({
         active={tab}
         onChange={setTab}
         tabs={[
-          { id: 'f3', label: `Gabungan per kebutuhan (F3) · ${f3Result.rows.length}` },
-          { id: 'profil', label: `Profil per pegawai · ${data.profil.length}` },
-          { id: 'klar', label: `Klarifikasi OPD (3.5) · ${data.klar.length}` },
+          { id: 'f3', label: `Gabungan per kebutuhan (F3) · ${fmtN(f3Result.rows.length)}` },
+          { id: 'profil', label: `Profil per pegawai · ${fmtN(data.profilTotal ?? data.profil.length)}` },
+          { id: 'klar', label: `Klarifikasi OPD (3.5) · ${fmtN(data.klar.length)}` },
         ]}
       />
 
@@ -466,7 +528,7 @@ export function KesenjanganView({
                 </table>
               </TableScroll>
               <PaginationBar
-                total={filteredProfil.length}
+                total={profilTotal}
                 page={safeProfilPage}
                 pageSize={PAGE_SIZE}
                 onPageChange={setProfilPage}
@@ -550,10 +612,18 @@ export function KesenjanganView({
         onClose={() => setProfilOpen(false)}
       >
         <form onSubmit={saveProfil} className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div className="sm:col-span-2">
-            <label htmlFor="pf-peg" className="block text-xs font-semibold text-slate-700 mb-1">
+          <div className="sm:col-span-2 space-y-2">
+            <label htmlFor="pf-peg" className="block text-xs font-semibold text-slate-700">
               Pegawai *
             </label>
+            <input
+              type="search"
+              value={pegSearch}
+              onChange={(e) => setPegSearch(e.target.value)}
+              placeholder="Cari nama atau NIP pegawai..."
+              className={inputCls}
+              aria-label="Cari pegawai untuk profil"
+            />
             <select
               id="pf-peg"
               required
@@ -562,9 +632,14 @@ export function KesenjanganView({
               className={selectCls}
             >
               <option value="">Pilih pegawai</option>
-              {data.pegawai.map((p) => (
+              {editingProfil && !pegChoices.some((p) => p.id === editingProfil.pegawaiId) && (
+                <option value={editingProfil.pegawaiId}>
+                  {editingProfil.nama} – {editingProfil.opd}
+                </option>
+              )}
+              {pegChoices.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.nama} – {p.opd}
+                  {p.nama} ({p.nip}) – {p.opd}
                 </option>
               ))}
             </select>

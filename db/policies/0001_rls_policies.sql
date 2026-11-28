@@ -1,14 +1,14 @@
 -- ============================================================================
 -- SIBAKO DAIRI — Kebijakan Keamanan Row Level Security (PostgreSQL 14+ Murni)
--- Deskripsi : Menegakkan matriks hak akses 4 peran (admin, opd, asn, pimpinan, belum)
---             menggunakan variabel sesi PostgreSQL standar (app.current_*),
---             tanpa fungsi khusus Supabase.
--- Tanggal   : 2026-11-27
--- Catatan   : Pemilik tabel (superadmin/postgres) secara bawaan melewati RLS kecuali
---             FORCE ROW LEVEL SECURITY diaktifkan atau aplikasi terhubung dengan
---             peran non-superuser (disarankan).
+-- Deskripsi : Mengaktifkan RLS pada SELURUH tabel serta menegakkan matriks hak
+--             akses 4 peran (admin, opd, asn, pimpinan, belum) berbasis variabel
+--             sesi PostgreSQL standar (app.current_*), tanpa fungsi khusus Supabase.
+--             Setiap akses langsung dari peramban (tanpa konteks sesi dari server
+--             Express) akan menghasilkan app_current_user_id() = '' dan DITOLAK.
+-- Tanggal   : 2026-11-28
 -- ============================================================================
 
+ALTER TABLE schema_migrations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE opd ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pegawai ENABLE ROW LEVEL SECURITY;
 ALTER TABLE profil ENABLE ROW LEVEL SECURITY;
@@ -23,9 +23,29 @@ ALTER TABLE forum ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dok ENABLE ROW LEVEL SECURITY;
 ALTER TABLE klar ENABLE ROW LEVEL SECURITY;
 ALTER TABLE akun ENABLE ROW LEVEL SECURITY;
+ALTER TABLE auth_credentials ENABLE ROW LEVEL SECURITY;
 ALTER TABLE conf ENABLE ROW LEVEL SECURITY;
+ALTER TABLE revoked_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sesi ENABLE ROW LEVEL SECURITY;
 ALTER TABLE attachments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE riwayat_cadangan ENABLE ROW LEVEL SECURITY;
+
+-- SCHEMA MIGRATIONS: hanya Admin/DBA server
+DROP POLICY IF EXISTS schema_migrations_deny_direct ON schema_migrations;
+CREATE POLICY schema_migrations_deny_direct ON schema_migrations FOR ALL USING (
+  app_current_role() = 'admin'
+) WITH CHECK (
+  app_current_role() = 'admin'
+);
+
+-- AUTH CREDENTIALS: tertutup total bagi peramban & semua peran aplikasi; hanya konteks system_auth server
+DROP POLICY IF EXISTS auth_credentials_system_only ON auth_credentials;
+CREATE POLICY auth_credentials_system_only ON auth_credentials FOR ALL USING (
+  app_current_role() = 'system_auth'
+) WITH CHECK (
+  app_current_role() = 'system_auth'
+);
 
 -- OPD: admin penuh; pimpinan baca semua; opd baca & ubah OPD miliknya sendiri
 DROP POLICY IF EXISTS opd_select_policy ON opd;
@@ -178,24 +198,28 @@ CREATE POLICY klar_write_policy ON klar FOR ALL USING (
   OR (app_current_role() = 'opd' AND opd = app_current_opd())
 );
 
--- AKUN: admin kelola semua; pengguna baca profil miliknya sendiri
+-- AKUN: admin & system_auth kelola/baca; pengguna baca profil miliknya sendiri
 DROP POLICY IF EXISTS akun_select_policy ON akun;
 CREATE POLICY akun_select_policy ON akun FOR SELECT USING (
-  app_current_role() = 'admin'
-  OR id = app_current_user_id()
+  app_current_role() IN ('admin', 'system_auth')
+  OR (app_current_user_id() <> '' AND id = app_current_user_id())
 );
 DROP POLICY IF EXISTS akun_write_policy ON akun;
-CREATE POLICY akun_write_policy ON akun FOR ALL USING (app_current_role() = 'admin') WITH CHECK (app_current_role() = 'admin');
+CREATE POLICY akun_write_policy ON akun FOR ALL USING (
+  app_current_role() IN ('admin', 'system_auth')
+) WITH CHECK (
+  app_current_role() IN ('admin', 'system_auth')
+);
 
--- KONFIGURASI: semua peran terautentikasi baca; hanya admin ubah
+-- KONFIGURASI: semua peran terautentikasi / system_auth baca; hanya admin ubah
 DROP POLICY IF EXISTS conf_select_policy ON conf;
 CREATE POLICY conf_select_policy ON conf FOR SELECT USING (
-  app_current_user_id() <> ''
+  app_current_user_id() <> '' OR app_current_role() = 'system_auth'
 );
 DROP POLICY IF EXISTS conf_write_policy ON conf;
 CREATE POLICY conf_write_policy ON conf FOR ALL USING (app_current_role() = 'admin') WITH CHECK (app_current_role() = 'admin');
 
--- LAMPIRAN BERKAS: admin penuh; pimpinan baca; opd baca dok & IDP OPD-nya; asn kelola lampiran IDP miliknya
+-- LAMPIRAN & TAUTAN BUKTI: admin penuh; pimpinan baca; opd baca dok & IDP OPD-nya; asn kelola lampiran IDP miliknya
 DROP POLICY IF EXISTS attachments_select_policy ON attachments;
 CREATE POLICY attachments_select_policy ON attachments FOR SELECT USING (
   app_current_role() IN ('admin', 'pimpinan')
@@ -230,7 +254,7 @@ CREATE POLICY attachments_write_policy ON attachments FOR ALL USING (
   )
 );
 
--- JEJAK AUDIT: hanya admin yang membaca; penyisipan dilakukan oleh sesi terautentikasi
+-- JEJAK AUDIT: hanya admin yang membaca; penyisipan dilakukan oleh sesi terautentikasi / system_auth
 DROP POLICY IF EXISTS audit_logs_select_policy ON audit_logs;
 CREATE POLICY audit_logs_select_policy ON audit_logs FOR SELECT USING (
   app_current_role() = 'admin'
@@ -238,24 +262,44 @@ CREATE POLICY audit_logs_select_policy ON audit_logs FOR SELECT USING (
 
 DROP POLICY IF EXISTS audit_logs_insert_policy ON audit_logs;
 CREATE POLICY audit_logs_insert_policy ON audit_logs FOR INSERT WITH CHECK (
-  app_current_user_id() <> ''
+  app_current_user_id() <> '' OR app_current_role() = 'system_auth'
 );
 
--- SESI DICABUT (LOGOUT): admin penuh atau pengguna mencabut/membaca token miliknya sendiri
-ALTER TABLE revoked_sessions ENABLE ROW LEVEL SECURITY;
-
+-- SESI & TOKEN DICABUT (LOGOUT): hanya server/system_auth, admin, atau pemilik sesi
 DROP POLICY IF EXISTS revoked_sessions_select_policy ON revoked_sessions;
 CREATE POLICY revoked_sessions_select_policy ON revoked_sessions FOR SELECT USING (
-  app_current_role() = 'admin'
-  OR uid = app_current_user_id()
+  app_current_role() IN ('admin', 'system_auth')
+  OR (app_current_user_id() <> '' AND uid = app_current_user_id())
 );
 
 DROP POLICY IF EXISTS revoked_sessions_write_policy ON revoked_sessions;
 CREATE POLICY revoked_sessions_write_policy ON revoked_sessions FOR ALL USING (
-  app_current_role() = 'admin'
-  OR uid = app_current_user_id()
+  app_current_role() IN ('admin', 'system_auth')
+  OR (app_current_user_id() <> '' AND uid = app_current_user_id())
 ) WITH CHECK (
-  app_current_role() = 'admin'
-  OR uid = app_current_user_id()
+  app_current_role() IN ('admin', 'system_auth')
+  OR (app_current_user_id() <> '' AND uid = app_current_user_id())
 );
 
+DROP POLICY IF EXISTS sesi_select_policy ON sesi;
+CREATE POLICY sesi_select_policy ON sesi FOR SELECT USING (
+  app_current_role() IN ('admin', 'system_auth')
+  OR (app_current_user_id() <> '' AND uid = app_current_user_id())
+);
+
+DROP POLICY IF EXISTS sesi_write_policy ON sesi;
+CREATE POLICY sesi_write_policy ON sesi FOR ALL USING (
+  app_current_role() IN ('admin', 'system_auth')
+  OR (app_current_user_id() <> '' AND uid = app_current_user_id())
+) WITH CHECK (
+  app_current_role() IN ('admin', 'system_auth')
+  OR (app_current_user_id() <> '' AND uid = app_current_user_id())
+);
+
+-- RIWAYAT CADANGAN: hanya Admin BKPSDM yang dapat membaca dan mencatat riwayat cadangan/pemulihan
+DROP POLICY IF EXISTS riwayat_cadangan_admin_policy ON riwayat_cadangan;
+CREATE POLICY riwayat_cadangan_admin_policy ON riwayat_cadangan FOR ALL USING (
+  app_current_role() = 'admin'
+) WITH CHECK (
+  app_current_role() = 'admin'
+);

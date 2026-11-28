@@ -107,9 +107,12 @@ export function OpdView({
     }
   };
 
+  const getOpdPegawaiCount = (opdNama: string) =>
+    data.pegawaiCountByOpd?.[opdNama] ?? data.pegawai.filter((p) => p.opd === opdNama).length;
+
   const exportRows = () =>
     rows.map((o) => {
-      const nPeg = data.pegawai.filter((p) => p.opd === o.nama).length;
+      const nPeg = getOpdPegawaiCount(o.nama);
       const doneCount = [o.c1, o.c2, o.c3, o.c4].filter(Boolean).length;
       return [
         o.nama,
@@ -183,7 +186,7 @@ export function OpdView({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rows.map((o) => {
-                  const nPeg = data.pegawai.filter((p) => p.opd === o.nama).length;
+                  const nPeg = getOpdPegawaiCount(o.nama);
                   const k = [o.c1, o.c2, o.c3, o.c4].filter(Boolean).length;
                   const canEditRow = role === 'admin' || (role === 'opd' && o.nama === data.me.opd);
                   return (

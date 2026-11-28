@@ -56,6 +56,7 @@ export const DEFAULT_CONF: ConfItem = {
   ambangF9Sedang: 2.5,
   alurSurat: 'Kepala BKPSDM',
   allowedRegisterDomains: '',
+  notifEmailPenerima: '',
 };
 
 export function num(val: unknown): number {
@@ -113,6 +114,10 @@ export function mergeConf(rawConf: Partial<ConfItem> | undefined | null): ConfIt
       typeof rawConf?.allowedRegisterDomains === 'string'
         ? rawConf.allowedRegisterDomains
         : DEFAULT_CONF.allowedRegisterDomains || '',
+    notifEmailPenerima:
+      typeof rawConf?.notifEmailPenerima === 'string'
+        ? rawConf.notifEmailPenerima
+        : DEFAULT_CONF.notifEmailPenerima || '',
   };
 }
 
@@ -407,11 +412,34 @@ export function computeTujuhLangkah(params: {
   f8: F8Item[];
   f9: F9Item[];
   conf: ConfItem;
+  pegawaiTotal?: number;
+  profilTotal?: number;
+  idpTotal?: number;
+  idpDisetujui?: number;
 }): { steps: StepStatusItem[]; skSequenceWarning: boolean } {
-  const { tim, opd, pegawai, profil, program, dok, idp, f8, f9, conf } = params;
+  const {
+    tim,
+    opd,
+    pegawai,
+    profil,
+    program,
+    dok,
+    idp,
+    f8,
+    f9,
+    conf,
+    pegawaiTotal: optPegawaiTotal,
+    profilTotal: optProfilTotal,
+    idpTotal: optIdpTotal,
+    idpDisetujui: optIdpDisetujui,
+  } = params;
+  const pegawaiCount = optPegawaiTotal ?? pegawai.length;
+  const profilCount = optProfilTotal ?? profil.length;
+  const idpCount = optIdpTotal ?? idp.length;
+  const idpOk = optIdpDisetujui ?? idp.filter((i) => i.keputusan === 'Disetujui').length;
+
   const opdLengkap = opd.filter((o) => o.c1 && o.c2 && o.c3 && o.c4).length;
   const ditetapkan = program.filter((p) => p.statusTetap === 'Ditetapkan').length;
-  const idpOk = idp.filter((i) => i.keputusan === 'Disetujui').length;
   const f7Done = program.map((p) => computeF7(p, conf)).filter(Boolean).length;
 
   const skCorpu = dok.find((d) => /struktur/i.test(d.nama || ''));
@@ -433,11 +461,11 @@ export function computeTujuhLangkah(params: {
     {
       langkah: '3',
       kegiatan: 'Data dasar dan kesenjangan',
-      ringkasan: `${opdLengkap}/${opd.length} OPD lengkap · ${fmtN(pegawai.length)} pegawai · ${profil.length} profil`,
+      ringkasan: `${opdLengkap}/${opd.length} OPD lengkap · ${fmtN(pegawaiCount)} pegawai · ${fmtN(profilCount)} profil`,
       status:
-        opd.length > 0 && opdLengkap === opd.length && profil.length > 0
+        opd.length > 0 && opdLengkap === opd.length && profilCount > 0
           ? 'Selesai'
-          : pegawai.length + profil.length > 0
+          : pegawaiCount + profilCount > 0
           ? 'Berjalan'
           : 'Belum',
     },
@@ -461,8 +489,8 @@ export function computeTujuhLangkah(params: {
     {
       langkah: '6',
       kegiatan: 'IDP pegawai',
-      ringkasan: `${idp.length} rencana · ${idpOk} disetujui`,
-      status: idp.length > 0 && idpOk === idp.length ? 'Selesai' : idp.length > 0 ? 'Berjalan' : 'Belum',
+      ringkasan: `${fmtN(idpCount)} rencana · ${fmtN(idpOk)} disetujui`,
+      status: idpCount > 0 && idpOk === idpCount ? 'Selesai' : idpCount > 0 ? 'Berjalan' : 'Belum',
     },
     {
       langkah: '7',

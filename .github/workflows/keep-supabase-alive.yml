@@ -1,0 +1,29 @@
+name: Jaga Basis Data Supabase Tetap Aktif (Keep-Alive)
+
+on:
+  schedule:
+    # Berjalan otomatis setiap 3 hari pada pukul 02:00 UTC (09:00 WIB)
+    - cron: '0 2 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Periksa ketersediaan URL kesehatan aplikasi
+        env:
+          APP_HEALTH_URL: ${{ vars.APP_HEALTH_URL }}
+        run: |
+          if [ -z "$APP_HEALTH_URL" ]; then
+            echo "Variabel repositori APP_HEALTH_URL belum diatur. Lewati ping keep-alive."
+            exit 0
+          fi
+          TARGET_URL="${APP_HEALTH_URL%/}"
+          case "$TARGET_URL" in
+            */api/health) ;;
+            *) TARGET_URL="$TARGET_URL/api/health" ;;
+          esac
+          echo "Memeriksa $TARGET_URL ..."
+          curl --fail --silent --show-error --max-time 30 "$TARGET_URL"
+          echo ""
+          echo "Ping keep-alive selesai."

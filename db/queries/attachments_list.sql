@@ -1,4 +1,4 @@
--- Mengambil seluruh metadata lampiran berkas.
+-- Mengambil seluruh metadata lampiran berkas & tautan bukti.
 SELECT
   id,
   target_type AS "targetType",
@@ -7,6 +7,8 @@ SELECT
   mime_type AS "mimeType",
   size_bytes AS "size",
   storage_key AS "storageKey",
+  tautan_bukti AS "tautanBukti",
+  keterangan,
   uploaded_at AS "uploadedAt",
   uploaded_by AS "uploadedBy"
 FROM attachments

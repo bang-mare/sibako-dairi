@@ -244,8 +244,35 @@ export function exportRingkasanHcdpPdf(params: {
   f9: F9Item[];
   conf: ConfItem;
   hasDemoData: boolean;
+  pegawaiTotal?: number;
+  pegawaiPns?: number;
+  pegawaiPppk?: number;
+  profilTotal?: number;
+  idpTotal?: number;
+  idpDisetujui?: number;
+  idpJpRencana?: number;
+  idpJpRealisasi?: number;
 }): void {
-  const { opd, pegawai, profil, f3Rows, program, idp, f8, f9, conf, hasDemoData } = params;
+  const {
+    opd,
+    pegawai,
+    profil,
+    f3Rows,
+    program,
+    idp,
+    f8,
+    f9,
+    conf,
+    hasDemoData,
+    pegawaiTotal,
+    pegawaiPns,
+    pegawaiPppk,
+    profilTotal,
+    idpTotal,
+    idpDisetujui,
+    idpJpRencana,
+    idpJpRealisasi,
+  } = params;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
   let y = hasDemoData ? addDemoBanner(doc) : 16;
@@ -269,8 +296,10 @@ export function exportRingkasanHcdpPdf(params: {
   y += 9;
 
   // 1. Data Dasar
-  const pnsCount = pegawai.filter((p) => p.status === 'PNS').length;
-  const pppkCount = pegawai.filter((p) => p.status === 'PPPK').length;
+  const pnsCount = pegawaiPns ?? pegawai.filter((p) => p.status === 'PNS').length;
+  const pppkCount = pegawaiPppk ?? pegawai.filter((p) => p.status === 'PPPK').length;
+  const totalPeg = pegawaiTotal ?? pegawai.length;
+  const totalProf = profilTotal ?? profil.length;
   const opdLengkap = opd.filter((o) => o.c1 && o.c2 && o.c3 && o.c4).length;
 
   doc.setFont('helvetica', 'bold');
@@ -280,7 +309,7 @@ export function exportRingkasanHcdpPdf(params: {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.text(
-    `Jumlah OPD terdaftar: ${opd.length} (${opdLengkap} lengkap). Jumlah ASN terdata: ${fmtN(pegawai.length)} pegawai (${fmtN(pnsCount)} PNS, ${fmtN(pppkCount)} PPPK). Jumlah profil kebutuhan kompetensi: ${fmtN(profil.length)} baris.`,
+    `Jumlah OPD terdaftar: ${opd.length} (${opdLengkap} lengkap). Jumlah ASN terdata: ${fmtN(totalPeg)} pegawai (${fmtN(pnsCount)} PNS, ${fmtN(pppkCount)} PPPK). Jumlah profil kebutuhan kompetensi: ${fmtN(totalProf)} baris.`,
     14,
     y,
     { maxWidth: 182 }
@@ -353,8 +382,10 @@ export function exportRingkasanHcdpPdf(params: {
 
   // 4. Ringkasan IDP
   const idpOk = idp.filter((i) => i.keputusan === 'Disetujui');
-  const jpRencana = idpOk.reduce((a, i) => a + num(i.jp), 0);
-  const jpReal = idpOk.reduce((a, i) => a + num(i.realJp), 0);
+  const idpOkCount = idpDisetujui ?? idpOk.length;
+  const idpAllCount = idpTotal ?? idp.length;
+  const jpRencana = idpJpRencana ?? idpOk.reduce((a, i) => a + num(i.jp), 0);
+  const jpReal = idpJpRealisasi ?? idpOk.reduce((a, i) => a + num(i.realJp), 0);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.text('4. Ringkasan Individual Development Plan (IDP)', 14, y);
@@ -362,7 +393,7 @@ export function exportRingkasanHcdpPdf(params: {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.text(
-    `Rencana IDP disetujui: ${idpOk.length} dari ${idp.length} rencana. Realisasi JP: ${fmtN(jpReal)} dari ${fmtN(jpRencana)} JP (${fmtPct(jpReal, jpRencana)}).`,
+    `Rencana IDP disetujui: ${fmtN(idpOkCount)} dari ${fmtN(idpAllCount)} rencana. Realisasi JP: ${fmtN(jpReal)} dari ${fmtN(jpRencana)} JP (${fmtPct(jpReal, jpRencana)}).`,
     14,
     y
   );

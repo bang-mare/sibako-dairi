@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FileSpreadsheet, Plus, Upload } from 'lucide-react';
 import {
   CardPanel,
@@ -15,6 +15,7 @@ import {
   inputCls,
   selectCls,
 } from '../components/Ui.js';
+import { dataProvider } from '../services/dataProvider.js';
 import type { PegawaiItem, ScopedDataset } from '../types/simKompetensi.js';
 import { fmtN, jpKurangPegawai, mergeConf, num } from '../utils/calculations.js';
 import {
@@ -51,9 +52,15 @@ export function PegawaiView({
   const canEdit = role === 'admin' || role === 'opd';
 
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [filterOpd, setFilterOpd] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [page, setPage] = useState(1);
+
+  const [rows, setRows] = useState<PegawaiItem[]>(data.pegawai);
+  const [totalRows, setTotalRows] = useState<number>(data.pegawaiTotal ?? data.pegawai.length);
+  const [loadingPage, setLoadingPage] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<PegawaiItem | null>(null);
@@ -76,28 +83,53 @@ export function PegawaiView({
   const [addNewOpds, setAddNewOpds] = useState(true);
   const [importProgress, setImportProgress] = useState<number | null>(null);
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => {
+    if (!debouncedSearch && !filterOpd && !filterStatus && page === 1) {
+      setRows(data.pegawai);
+      setTotalRows(data.pegawaiTotal ?? data.pegawai.length);
+      return;
+    }
+    let cancelled = false;
+    setLoadingPage(true);
+    dataProvider
+      .listPegawai({
+        page,
+        pageSize: PAGE_SIZE,
+        search: debouncedSearch,
+        opd: filterOpd,
+        status: filterStatus,
+      })
+      .then((res) => {
+        if (!cancelled) {
+          setRows(res.items);
+          setTotalRows(res.total);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          onNotify(err instanceof Error ? err.message : 'Gagal memuat halaman pegawai.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPage(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearch, filterOpd, filterStatus, page, data.pegawai, data.pegawaiTotal, onNotify]);
+
   const opdOptions = useMemo(() => {
     if (role === 'opd' && data.me.opd) return [data.me.opd];
     return data.opd.map((o) => o.nama).sort((a, b) => a.localeCompare(b));
   }, [data.opd, role, data.me.opd]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return data.pegawai
-      .filter((p) => {
-        if (filterOpd && p.opd !== filterOpd) return false;
-        if (filterStatus && p.status !== filterStatus) return false;
-        if (q) {
-          const hay = `${p.nama} ${p.nip} ${p.jabatan} ${p.opd}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      })
-      .sort((a, b) => `${a.opd}|${a.nama}`.localeCompare(`${b.opd}|${b.nama}`));
-  }, [data.pegawai, search, filterOpd, filterStatus]);
-
-  const safePage = Math.min(page, Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)));
-  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const safePage = Math.min(page, Math.max(1, Math.ceil(totalRows / PAGE_SIZE)));
+  const paged = rows;
 
   const openAdd = () => {
     setEditing(null);
@@ -235,20 +267,52 @@ export function PegawaiView({
   };
 
   const exportHeaders = ['Nama', 'NIP', 'OPD', 'Status', 'Jabatan', 'Pendidikan', 'JP tahun ini', 'JP kurang'];
-  const exportRows = () =>
-    filtered.map((p) => {
-      const k = jpKurangPegawai(p, conf);
-      return [
-        p.nama,
-        p.nip,
-        p.opd,
-        p.status,
-        p.jabatan || '',
-        p.pendidikan || '',
-        num(p.jpLalu),
-        k !== null ? k : '–',
-      ];
-    });
+
+  const handleExportAll = async (format: 'csv' | 'xlsx') => {
+    setExporting(true);
+    try {
+      let allItems: PegawaiItem[] = rows;
+      if (totalRows > rows.length || page > 1) {
+        const collected: PegawaiItem[] = [];
+        const batchSize = 200;
+        const maxPages = Math.max(1, Math.ceil(totalRows / batchSize));
+        for (let pIdx = 1; pIdx <= maxPages; pIdx++) {
+          const res = await dataProvider.listPegawai({
+            page: pIdx,
+            pageSize: batchSize,
+            search: debouncedSearch,
+            opd: filterOpd,
+            status: filterStatus,
+          });
+          collected.push(...res.items);
+          if (collected.length >= res.total || res.items.length === 0) break;
+        }
+        allItems = collected;
+      }
+      const mappedRows = allItems.map((p) => {
+        const k = jpKurangPegawai(p, conf);
+        return [
+          p.nama,
+          p.nip,
+          p.opd,
+          p.status,
+          p.jabatan || '',
+          p.pendidikan || '',
+          num(p.jpLalu),
+          k !== null ? k : '–',
+        ];
+      });
+      if (format === 'csv') {
+        exportCsvFile('pegawai-dairi.csv', exportHeaders, mappedRows);
+      } else {
+        exportXlsxFile('pegawai-dairi.xlsx', 'Pegawai', exportHeaders, mappedRows);
+      }
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal mengekspor data pegawai.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const blockedByNewOpd = Boolean(preview && preview.newOpds.length > 0 && role !== 'admin');
 
@@ -256,7 +320,9 @@ export function PegawaiView({
     <div>
       <PageHeader
         title="Data Pegawai ASN"
-        subtitle={`Total ${fmtN(filtered.length)} pegawai sesuai filter · Target PNS ${conf.jpMinimumPns} JP/tahun`}
+        subtitle={`Total ${fmtN(totalRows)} pegawai sesuai filter · Target PNS ${conf.jpMinimumPns} JP/tahun${
+          loadingPage ? ' · Memuat...' : ''
+        }`}
         actions={
           <>
             {canEdit && (
@@ -285,7 +351,8 @@ export function PegawaiView({
             )}
             <button
               type="button"
-              onClick={() => exportCsvFile('pegawai-dairi.csv', exportHeaders, exportRows())}
+              disabled={exporting}
+              onClick={() => handleExportAll('csv')}
               className={btnSecondary}
             >
               <Download className="w-4 h-4" />
@@ -293,7 +360,8 @@ export function PegawaiView({
             </button>
             <button
               type="button"
-              onClick={() => exportXlsxFile('pegawai-dairi.xlsx', 'Pegawai', exportHeaders, exportRows())}
+              disabled={exporting}
+              onClick={() => handleExportAll('xlsx')}
               className={btnSecondary}
             >
               <Download className="w-4 h-4" />
@@ -436,7 +504,7 @@ export function PegawaiView({
               </table>
             </TableScroll>
             <PaginationBar
-              total={filtered.length}
+              total={totalRows}
               page={safePage}
               pageSize={PAGE_SIZE}
               onPageChange={setPage}
@@ -605,6 +673,12 @@ export function PegawaiView({
                     <div className="text-xs text-rose-700 font-medium">Baris ditolak</div>
                   </div>
                 </div>
+
+                {(data.pegawaiTotal ?? data.pegawai.length) > data.pegawai.length && (
+                  <NoticeBox tone="info">
+                    Pemeriksaan duplikasi NIP di basis data ({fmtN(data.pegawaiTotal)} pegawai) dijalankan otomatis oleh server: NIP yang sudah ada akan diperbarui tanpa duplikasi.
+                  </NoticeBox>
+                )}
 
                 {preview.newOpds.length > 0 && role === 'admin' && (
                   <label className="flex items-start gap-2.5 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-900 cursor-pointer">

@@ -1,5 +1,17 @@
-import React, { useState } from 'react';
-import { RotateCcw, Save, UserPlus } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Check,
+  Copy,
+  Download,
+  FileSpreadsheet,
+  KeyRound,
+  Mail,
+  RotateCcw,
+  Save,
+  Send,
+  Upload,
+  UserPlus,
+} from 'lucide-react';
 import {
   CardPanel,
   ConfirmModal,
@@ -15,12 +27,28 @@ import {
   inputCls,
   selectCls,
 } from '../components/Ui.js';
-import type { AkunItem, ConfItem, ScopedDataset, UserRole } from '../types/simKompetensi.js';
+import { dataProvider } from '../services/dataProvider.js';
+import type {
+  AkunItem,
+  AsnAccountImportResult,
+  ConfItem,
+  EmailConfigStatus,
+  ScopedDataset,
+  UserRole,
+} from '../types/simKompetensi.js';
 import { DEFAULT_CONF, ROLE_LABELS, mergeConf } from '../utils/calculations.js';
+import {
+  downloadAkunAsnTemplateXlsx,
+  exportAkunKredensialXlsx,
+  parseAkunAsnImportBuffer,
+  type AkunAsnPreviewResult,
+} from '../utils/excelImportExport.js';
 
 export function PenggunaView({
   data,
   onCreateAkun,
+  onImportAsnAkun,
+  onResetAkunPassword,
   onUpdateAkun,
   onDeleteAkun,
   onSaveConf,
@@ -31,11 +59,13 @@ export function PenggunaView({
   onCreateAkun: (payload: {
     email: string;
     displayName: string;
-    password: string;
+    generateTempPassword: boolean;
     role: UserRole;
     opd?: string;
     nip?: string;
-  }) => Promise<void>;
+  }) => Promise<AkunItem & { tempPassword?: string }>;
+  onImportAsnAkun: (rows: Array<{ nip: string; email: string; nama?: string }>) => Promise<AsnAccountImportResult>;
+  onResetAkunPassword: (id: string) => Promise<{ user: AkunItem; tempPassword: string }>;
   onUpdateAkun: (id: string, item: Partial<AkunItem>) => Promise<void>;
   onDeleteAkun: (id: string) => Promise<void>;
   onSaveConf: (conf: Partial<ConfItem>) => Promise<void>;
@@ -48,15 +78,35 @@ export function PenggunaView({
   const [newAkunForm, setNewAkunForm] = useState({
     email: '',
     displayName: '',
-    password: '',
     role: 'opd' as UserRole,
     opd: '',
     nip: '',
   });
   const [editingAkun, setEditingAkun] = useState<AkunItem | null>(null);
   const [deletingAkun, setDeletingAkun] = useState<AkunItem | null>(null);
+  const [resettingAkun, setResettingAkun] = useState<AkunItem | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  // Kredensial sementara satu kali tampil
+  const [tempCredModal, setTempCredModal] = useState<{
+    title: string;
+    displayName: string;
+    email: string;
+    tempPassword: string;
+  } | null>(null);
+  const [copiedCred, setCopiedCred] = useState(false);
+
+  // Impor massal akun ASN (.xlsx)
+  const importFileRef = useRef<HTMLInputElement>(null);
+  const [importAsnOpen, setImportAsnOpen] = useState(false);
+  const [importPreview, setImportPreview] = useState<AkunAsnPreviewResult | null>(null);
+  const [importResult, setImportResult] = useState<AsnAccountImportResult | null>(null);
+
+  // Status & pengirim email opsional
+  const [emailStatus, setEmailStatus] = useState<EmailConfigStatus | null>(null);
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailLastResult, setEmailLastResult] = useState<string>('');
 
   const [akunForm, setAkunForm] = useState({
     displayName: '',
@@ -64,6 +114,23 @@ export function PenggunaView({
     opd: '',
     nip: '',
   });
+
+  const loadEmailStatus = useCallback(async () => {
+    try {
+      const st = await dataProvider.getEmailStatus();
+      setEmailStatus(st);
+    } catch {
+      // Abaikan jika gagal memuat status email
+    }
+  }, []);
+
+  useEffect(() => {
+    loadEmailStatus();
+  }, [loadEmailStatus]);
+
+  useEffect(() => {
+    setFormConf(mergeConf(data.conf[0]));
+  }, [data.conf]);
 
   const openEditAkun = (a: AkunItem) => {
     setEditingAkun(a);
@@ -95,6 +162,7 @@ export function PenggunaView({
     setBusy(true);
     try {
       await onSaveConf(formConf);
+      await loadEmailStatus();
       onNotify('Pengaturan sistem dan parameter aturan hitung tersimpan.');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan.');
@@ -105,16 +173,24 @@ export function PenggunaView({
 
   const handleCreateAkun = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newAkunForm.password.length < 10) {
-      onNotify('Kata sandi minimal 10 karakter.');
-      return;
-    }
     setBusy(true);
     try {
-      await onCreateAkun(newAkunForm);
+      const created = await onCreateAkun({
+        ...newAkunForm,
+        generateTempPassword: true,
+      });
       setCreatingAkun(false);
-      setNewAkunForm({ email: '', displayName: '', password: '', role: 'opd', opd: '', nip: '' });
-      onNotify('Akun pengguna baru berhasil dibuat.');
+      setNewAkunForm({ email: '', displayName: '', role: 'opd', opd: '', nip: '' });
+      if (created.tempPassword) {
+        setCopiedCred(false);
+        setTempCredModal({
+          title: 'Akun Baru Berhasil Dibuat',
+          displayName: created.displayName,
+          email: created.email,
+          tempPassword: created.tempPassword,
+        });
+      }
+      onNotify('Akun pengguna baru berhasil dibuat dengan kata sandi sementara.');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal membuat akun baru.');
     } finally {
@@ -122,11 +198,83 @@ export function PenggunaView({
     }
   };
 
+  const handleResetUserPassword = async () => {
+    if (!resettingAkun) return;
+    setBusy(true);
+    try {
+      const res = await onResetAkunPassword(resettingAkun.id);
+      setResettingAkun(null);
+      setCopiedCred(false);
+      setTempCredModal({
+        title: 'Kata Sandi Berhasil Diatur Ulang',
+        displayName: res.user.displayName,
+        email: res.user.email,
+        tempPassword: res.tempPassword,
+      });
+      onNotify(`Kata sandi ${res.user.email} diatur ulang dan seluruh sesi aktifnya dicabut.`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal mengatur ulang kata sandi.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePickImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const parsed = parseAkunAsnImportBuffer({
+        buffer: buf,
+        existingPegawai: data.pegawai,
+        existingAkun: data.akun,
+      });
+      setImportPreview(parsed);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal membaca berkas impor akun ASN.');
+    }
+  };
+
+  const handleConfirmImportAsn = async () => {
+    if (!importPreview || importPreview.rows.length === 0) return;
+    setBusy(true);
+    try {
+      const result = await onImportAsnAkun(
+        importPreview.rows.map((r) => ({ nip: r.nip, email: r.email, nama: r.nama }))
+      );
+      setImportAsnOpen(false);
+      setImportPreview(null);
+      setImportResult(result);
+      onNotify(`Impor akun ASN selesai: ${result.inserted} akun dibuat.`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal mengimpor akun Pegawai ASN.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSendEmailSummary = async () => {
+    setSendingEmail(true);
+    setEmailLastResult('');
+    try {
+      const res = await dataProvider.sendNotificationEmail();
+      setEmailLastResult(res.message);
+      onNotify(res.message);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal memproses ringkasan email.';
+      setEmailLastResult(msg);
+      onNotify(msg);
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
   return (
     <div>
       <PageHeader
         title="Pengguna dan Pengaturan"
-        subtitle="Penetapan peran akun (RBAC server), parameter aturan hitung usulan Tim, dan pengaturan periode HCDP"
+        subtitle="Penetapan peran akun (RBAC server), kata sandi sementara, impor akun ASN, dan parameter aturan hitung"
       />
 
       <NoticeBox tone="info">
@@ -136,19 +284,32 @@ export function PenggunaView({
       <CardPanel
         title="Daftar Akun dan Pemetaan Peran"
         actions={
-          <button type="button" onClick={() => setCreatingAkun(true)} className={btnPrimary}>
-            <UserPlus className="w-4 h-4" />
-            Tambah Akun
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setImportPreview(null);
+                setImportAsnOpen(true);
+              }}
+              className={btnSecondary}
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              Impor Akun ASN (.xlsx)
+            </button>
+            <button type="button" onClick={() => setCreatingAkun(true)} className={btnPrimary}>
+              <UserPlus className="w-4 h-4" />
+              Tambah Akun
+            </button>
+          </div>
         }
       >
         <TableScroll>
-          <table className="w-full min-w-[680px] text-sm text-left tabular-nums">
+          <table className="w-full min-w-[760px] text-sm text-left tabular-nums">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                 <th className="py-2.5 px-3">Nama Tampilan</th>
                 <th className="py-2.5 px-3">Email</th>
-                <th className="py-2.5 px-3">Peran</th>
+                <th className="py-2.5 px-3">Peran & Status Sandi</th>
                 <th className="py-2.5 px-3">Kaitan OPD / NIP</th>
                 <th className="py-2.5 px-3 text-right">Aksi</th>
               </tr>
@@ -159,10 +320,15 @@ export function PenggunaView({
                   <td className="py-2.5 px-3 font-semibold text-slate-900">{a.displayName}</td>
                   <td className="py-2.5 px-3 text-slate-600">{a.email}</td>
                   <td className="py-2.5 px-3">
-                    <StatusTag
-                      label={ROLE_LABELS[a.role] || a.role}
-                      tone={a.role === 'admin' ? 'info' : a.role === 'belum' ? 'warn' : 'ok'}
-                    />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusTag
+                        label={ROLE_LABELS[a.role] || a.role}
+                        tone={a.role === 'admin' ? 'info' : a.role === 'belum' ? 'warn' : 'ok'}
+                      />
+                      {a.mustChangePassword && (
+                        <StatusTag label="Wajib ganti sandi" tone="warn" />
+                      )}
+                    </div>
                   </td>
                   <td className="py-2.5 px-3 text-xs text-slate-700 font-mono">
                     {a.role === 'opd' ? a.opd || '(OPD belum dipilih)' : a.role === 'asn' ? a.nip || '(NIP belum diisi)' : '–'}
@@ -173,9 +339,20 @@ export function PenggunaView({
                         Atur Peran
                       </button>
                       {a.id !== data.me.id && (
-                        <button type="button" onClick={() => setDeletingAkun(a)} className={btnDangerSm}>
-                          Hapus
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setResettingAkun(a)}
+                            className={btnAltSm}
+                            title="Buat kata sandi sementara baru dan hentikan sesi aktif"
+                          >
+                            <KeyRound className="w-3.5 h-3.5" />
+                            Atur Ulang Sandi
+                          </button>
+                          <button type="button" onClick={() => setDeletingAkun(a)} className={btnDangerSm}>
+                            Hapus
+                          </button>
+                        </>
                       )}
                     </div>
                   </td>
@@ -184,6 +361,47 @@ export function PenggunaView({
             </tbody>
           </table>
         </TableScroll>
+      </CardPanel>
+
+      <CardPanel
+        title="Notifikasi Email Opsional (Resend / Brevo)"
+        actions={
+          <button
+            type="button"
+            disabled={sendingEmail}
+            onClick={handleSendEmailSummary}
+            className={btnSecondary}
+          >
+            <Send className="w-4 h-4" />
+            {sendingEmail ? 'Memproses...' : 'Kirim Ringkasan Notifikasi Sekarang'}
+          </button>
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <Mail className="w-4 h-4 text-blue-900 shrink-0" />
+          <span className="text-sm font-medium text-slate-800">Status Layanan Email Server:</span>
+          {emailStatus ? (
+            <StatusTag
+              label={
+                emailStatus.configured
+                  ? `Aktif (${emailStatus.provider.toUpperCase()})`
+                  : 'Hanya Notifikasi Dalam Aplikasi'
+              }
+              tone={emailStatus.configured ? 'ok' : 'neutral'}
+            />
+          ) : (
+            <StatusTag label="Memeriksa..." tone="neutral" />
+          )}
+        </div>
+        <p className="text-xs text-slate-600 leading-relaxed">
+          Jika variabel lingkungan <span className="font-mono">EMAIL_PROVIDER</span>,{' '}
+          <span className="font-mono">EMAIL_API_KEY</span>, dan <span className="font-mono">EMAIL_FROM</span> diatur di server beserta daftar penerima di bawah, Admin dapat mengirimkan ringkasan tahapan terlambat dan klarifikasi OPD terbuka melalui email. Jika tidak dikonfigurasi, sistem tetap berjalan normal dalam mode notifikasi dalam aplikasi.
+        </p>
+        {emailLastResult && (
+          <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+            {emailLastResult}
+          </div>
+        )}
       </CardPanel>
 
       <CardPanel
@@ -262,6 +480,19 @@ export function PenggunaView({
                 value={formConf.allowedRegisterDomains || ''}
                 onChange={(e) => setFormConf({ ...formConf, allowedRegisterDomains: e.target.value })}
                 placeholder="Kosong = pendaftaran mandiri ditutup (mis. dairi.go.id, bkpsdm.dairi.go.id)"
+                className={`${inputCls} font-mono`}
+              />
+            </div>
+            <div className="sm:col-span-2 lg:col-span-3">
+              <label htmlFor="cf-notif-email" className="block text-xs font-semibold text-slate-700 mb-1">
+                Penerima Email Ringkasan Notifikasi (pisahkan koma, opsional)
+              </label>
+              <input
+                id="cf-notif-email"
+                type="text"
+                value={formConf.notifEmailPenerima || ''}
+                onChange={(e) => setFormConf({ ...formConf, notifEmailPenerima: e.target.value })}
+                placeholder="Mis. kabid.bangkom@dairikab.go.id, sekretariat.corpu@dairikab.go.id"
                 className={`${inputCls} font-mono`}
               />
             </div>
@@ -474,6 +705,7 @@ export function PenggunaView({
         </form>
       </CardPanel>
 
+      {/* Modal Atur Peran */}
       <ModalDialog
         open={Boolean(editingAkun)}
         title={`Atur Peran: ${editingAkun?.displayName || ''}`}
@@ -556,6 +788,7 @@ export function PenggunaView({
         </form>
       </ModalDialog>
 
+      {/* Modal Hapus Akun */}
       <ConfirmModal
         open={Boolean(deletingAkun)}
         title="Hapus Akun Pengguna?"
@@ -575,6 +808,18 @@ export function PenggunaView({
         }}
       />
 
+      {/* Modal Konfirmasi Atur Ulang Sandi */}
+      <ConfirmModal
+        open={Boolean(resettingAkun)}
+        title="Atur Ulang Kata Sandi Pengguna?"
+        message={`Server akan membuat kata sandi sementara baru (12 karakter) untuk "${resettingAkun?.displayName}" (${resettingAkun?.email}), mengakhiri seluruh sesi masuknya saat ini, dan mewajibkannya mengganti kata sandi saat masuk kembali.`}
+        confirmLabel="Ya, atur ulang sandi"
+        busy={busy}
+        onCancel={() => setResettingAkun(null)}
+        onConfirm={handleResetUserPassword}
+      />
+
+      {/* Modal Tambah Akun Baru (dengan sandi sementara otomatis dari server) */}
       <ModalDialog
         open={creatingAkun}
         title="Tambah Akun Pengguna Baru"
@@ -582,6 +827,9 @@ export function PenggunaView({
         maxWidth="max-w-md"
       >
         <form onSubmit={handleCreateAkun} className="space-y-3.5">
+          <NoticeBox tone="info">
+            Server akan membuatkan <strong>kata sandi sementara 12 karakter</strong> secara acak. Pengguna wajib mengganti kata sandi tersebut saat pertama kali masuk.
+          </NoticeBox>
           <div>
             <label htmlFor="new-ak-name" className="block text-xs font-semibold text-slate-700 mb-1">
               Nama Tampilan *
@@ -606,21 +854,6 @@ export function PenggunaView({
               value={newAkunForm.email}
               onChange={(e) => setNewAkunForm({ ...newAkunForm, email: e.target.value })}
               placeholder="nama@dairi.go.id"
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label htmlFor="new-ak-pass" className="block text-xs font-semibold text-slate-700 mb-1">
-              Kata Sandi Awal (min. 10 karakter) *
-            </label>
-            <input
-              id="new-ak-pass"
-              type="password"
-              required
-              minLength={10}
-              value={newAkunForm.password}
-              onChange={(e) => setNewAkunForm({ ...newAkunForm, password: e.target.value })}
-              placeholder="Minimal 10 karakter"
               className={inputCls}
             />
           </div>
@@ -683,10 +916,230 @@ export function PenggunaView({
               Batal
             </button>
             <button type="submit" disabled={busy} className={btnPrimary}>
-              {busy ? 'Menyimpan...' : 'Buat Akun'}
+              {busy ? 'Membuat...' : 'Buat Akun'}
             </button>
           </div>
         </form>
+      </ModalDialog>
+
+      {/* Modal Tampil Kredensial Sementara (Sekali Tampil) */}
+      <ModalDialog
+        open={Boolean(tempCredModal)}
+        title={tempCredModal?.title || 'Kredensial Sementara'}
+        onClose={() => setTempCredModal(null)}
+        maxWidth="max-w-md"
+      >
+        {tempCredModal && (
+          <div className="space-y-3.5">
+            <NoticeBox tone="warn">
+              Salin atau catat kata sandi sementara di bawah ini sekarang. Demi keamanan, kata sandi sementara tidak disimpan dalam bentuk teks biasa dan tidak dapat dilihat lagi setelah jendela ini ditutup.
+            </NoticeBox>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2 text-sm">
+              <div>
+                <div className="text-xs text-slate-500">Nama Pengguna</div>
+                <div className="font-semibold text-slate-900">{tempCredModal.displayName}</div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-500">Email Masuk</div>
+                <div className="font-mono text-slate-900">{tempCredModal.email}</div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-500">Kata Sandi Sementara</div>
+                <div className="flex items-center justify-between gap-2 mt-0.5">
+                  <code className="px-2.5 py-1.5 rounded bg-white border border-slate-300 font-mono text-base font-bold text-blue-950 select-all">
+                    {tempCredModal.tempPassword}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(tempCredModal.tempPassword);
+                      setCopiedCred(true);
+                      onNotify('Kata sandi sementara disalin ke papan klip.');
+                    }}
+                    className={btnSecondary}
+                  >
+                    {copiedCred ? <Check className="w-4 h-4 text-emerald-700" /> : <Copy className="w-4 h-4" />}
+                    {copiedCred ? 'Tersalin' : 'Salin'}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setTempCredModal(null)} className={btnPrimary}>
+                Tutup
+              </button>
+            </div>
+          </div>
+        )}
+      </ModalDialog>
+
+      {/* Modal Impor Massal Akun Pegawai ASN (.xlsx) */}
+      <ModalDialog
+        open={importAsnOpen}
+        title="Impor Massal Akun Pegawai ASN (.xlsx)"
+        onClose={() => setImportAsnOpen(false)}
+        maxWidth="max-w-2xl"
+      >
+        <div className="space-y-4">
+          <NoticeBox tone="info">
+            Unggah berkas Excel berisi kolom <strong>NIP</strong> dan <strong>Email</strong>. Sistem akan mencocokkan NIP ke data Pegawai aktif, menetapkan peran <strong>Pegawai ASN</strong>, dan membuatkan kata sandi sementara acak untuk setiap akun baru.
+          </NoticeBox>
+
+          <input
+            ref={importFileRef}
+            type="file"
+            accept=".xlsx,.xls"
+            className="hidden"
+            onChange={handlePickImportFile}
+          />
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => downloadAkunAsnTemplateXlsx(data.pegawai)}
+              className={btnSecondary}
+            >
+              <Download className="w-4 h-4" />
+              Unduh Template (.xlsx)
+            </button>
+            <button
+              type="button"
+              onClick={() => importFileRef.current?.click()}
+              className={btnPrimary}
+            >
+              <Upload className="w-4 h-4" />
+              Pilih Berkas Excel (.xlsx)
+            </button>
+          </div>
+
+          {importPreview && (
+            <div className="space-y-3 pt-2 border-t border-slate-200">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                <StatusTag label={`${importPreview.rows.length} akun siap dibuat`} tone="ok" />
+                {importPreview.warns.length > 0 && (
+                  <StatusTag label={`${importPreview.warns.length} dilewati (sudah punya akun)`} tone="warn" />
+                )}
+                {importPreview.errs.length > 0 && (
+                  <StatusTag label={`${importPreview.errs.length} baris bermasalah`} tone="bad" />
+                )}
+              </div>
+
+              {importPreview.errs.length > 0 && (
+                <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900 max-h-32 overflow-y-auto space-y-1">
+                  {importPreview.errs.slice(0, 20).map((e, i) => (
+                    <div key={i}>{e}</div>
+                  ))}
+                </div>
+              )}
+
+              {importPreview.warns.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 max-h-28 overflow-y-auto space-y-1">
+                  {importPreview.warns.slice(0, 20).map((w, i) => (
+                    <div key={i}>{w}</div>
+                  ))}
+                </div>
+              )}
+
+              {importPreview.rows.length > 0 && (
+                <TableScroll>
+                  <table className="w-full min-w-[540px] text-xs text-left">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
+                        <th className="py-2 px-2.5">NIP</th>
+                        <th className="py-2 px-2.5">Nama Pegawai</th>
+                        <th className="py-2 px-2.5">OPD</th>
+                        <th className="py-2 px-2.5">Email Masuk</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {importPreview.rows.slice(0, 50).map((r) => (
+                        <tr key={r.nip}>
+                          <td className="py-1.5 px-2.5 font-mono">{r.nip}</td>
+                          <td className="py-1.5 px-2.5 font-medium text-slate-900">{r.nama}</td>
+                          <td className="py-1.5 px-2.5 text-slate-600">{r.opd}</td>
+                          <td className="py-1.5 px-2.5 font-mono text-slate-800">{r.email}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableScroll>
+              )}
+
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                <button type="button" onClick={() => setImportAsnOpen(false)} className={btnSecondary}>
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || importPreview.rows.length === 0}
+                  onClick={handleConfirmImportAsn}
+                  className={btnPrimary}
+                >
+                  {busy ? 'Mengimpor...' : `Buat ${importPreview.rows.length} Akun ASN`}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </ModalDialog>
+
+      {/* Modal Hasil Impor Akun ASN & Unduh Kredensial */}
+      <ModalDialog
+        open={Boolean(importResult)}
+        title="Hasil Impor Akun Pegawai ASN"
+        onClose={() => setImportResult(null)}
+        maxWidth="max-w-2xl"
+      >
+        {importResult && (
+          <div className="space-y-4">
+            <NoticeBox tone={importResult.inserted > 0 ? 'warn' : 'info'}>
+              <strong>{importResult.inserted} akun berhasil dibuat</strong> ({importResult.skipped} dilewati). Unduh daftar kredensial di bawah sekarang karena kata sandi sementara hanya ditampilkan satu kali.
+            </NoticeBox>
+
+            {importResult.createdAccounts.length > 0 && (
+              <>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => exportAkunKredensialXlsx(importResult.createdAccounts)}
+                    className={btnPrimary}
+                  >
+                    <Download className="w-4 h-4" />
+                    Unduh Kredensial (.xlsx)
+                  </button>
+                </div>
+                <TableScroll>
+                  <table className="w-full min-w-[580px] text-xs text-left">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
+                        <th className="py-2 px-2.5">NIP</th>
+                        <th className="py-2 px-2.5">Nama</th>
+                        <th className="py-2 px-2.5">Email</th>
+                        <th className="py-2 px-2.5">Sandi Sementara</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {importResult.createdAccounts.map((acc) => (
+                        <tr key={acc.id}>
+                          <td className="py-1.5 px-2.5 font-mono">{acc.nip}</td>
+                          <td className="py-1.5 px-2.5 font-medium text-slate-900">{acc.nama}</td>
+                          <td className="py-1.5 px-2.5 font-mono">{acc.email}</td>
+                          <td className="py-1.5 px-2.5 font-mono font-bold text-blue-950">{acc.tempPassword}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableScroll>
+              </>
+            )}
+
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setImportResult(null)} className={btnSecondary}>
+                Tutup
+              </button>
+            </div>
+          </div>
+        )}
       </ModalDialog>
 
       <ConfirmModal
