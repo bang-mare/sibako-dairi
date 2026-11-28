@@ -1,0 +1,305 @@
+{
+  "entities": {
+    "OpdItem": {
+      "title": "Data OPD",
+      "description": "Daftar Perangkat Daerah Kabupaten Dairi beserta empat indikator kelengkapan instrumen.",
+      "type": "object",
+      "properties": {
+        "nama": { "type": "string" },
+        "kontak": { "type": "string" },
+        "c1": { "type": "boolean" },
+        "c2": { "type": "boolean" },
+        "c3": { "type": "boolean" },
+        "c4": { "type": "boolean" },
+        "catatan": { "type": "string" },
+        "demo": { "type": "boolean" }
+      },
+      "required": ["nama", "c1", "c2", "c3", "c4"]
+    },
+    "PegawaiItem": {
+      "title": "Data Pegawai ASN",
+      "description": "Profil dasar PNS dan PPPK per OPD beserta capaian JP tahun berjalan.",
+      "type": "object",
+      "properties": {
+        "nama": { "type": "string" },
+        "nip": { "type": "string" },
+        "opd": { "type": "string" },
+        "status": { "type": "string", "enum": ["PNS", "PPPK"] },
+        "jabatan": { "type": "string" },
+        "pendidikan": { "type": "string" },
+        "jpLalu": { "type": "number" },
+        "demo": { "type": "boolean" }
+      },
+      "required": ["nama", "nip", "opd", "status"]
+    },
+    "ProfilItem": {
+      "title": "Profil Kebutuhan Kompetensi",
+      "description": "Kesenjangan kompetensi dan kinerja per pegawai (sumber hitungan F3).",
+      "type": "object",
+      "properties": {
+        "pegawaiId": { "type": "string" },
+        "nama": { "type": "string" },
+        "nip": { "type": "string" },
+        "opd": { "type": "string" },
+        "kebutuhan": { "type": "string" },
+        "jenis": { "type": "string", "enum": ["Teknis", "Manajerial", "Sosial Kultural"] },
+        "aspek": { "type": "string", "enum": ["Pengetahuan", "Keterampilan", "Perilaku"] },
+        "skorK": { "type": "number" },
+        "skorKinerja": { "type": "number" },
+        "level": { "type": "string", "enum": ["Teknis", "Operasional", "Strategis"] },
+        "catatan": { "type": "string" },
+        "demo": { "type": "boolean" }
+      },
+      "required": ["pegawaiId", "kebutuhan", "opd"]
+    },
+    "KebPrioItem": {
+      "title": "Prioritas Final Kebutuhan",
+      "description": "Keputusan prioritas final dan level penyelesaian per kebutuhan (kunci slug kebutuhan).",
+      "type": "object",
+      "properties": {
+        "kebutuhan": { "type": "string" },
+        "final": { "type": "string", "enum": ["", "Tinggi", "Sedang", "Rendah"] },
+        "level": { "type": "string", "enum": ["", "Teknis", "Operasional", "Strategis"] }
+      },
+      "required": ["kebutuhan"]
+    },
+    "ProgramItem": {
+      "title": "Program HCDP",
+      "description": "Program pembelajaran 5 tahun, verifikasi CLO, penetapan forum strategis, dan evaluasi F7.",
+      "type": "object",
+      "properties": {
+        "kebutuhan": { "type": "string" },
+        "jenis": { "type": "string" },
+        "level": { "type": "string" },
+        "tujuan": { "type": "string" },
+        "sasaran": { "type": "string" },
+        "metode": { "type": "string" },
+        "jalur": { "type": "string" },
+        "penyelenggara": { "type": "string" },
+        "p1": { "type": "number" },
+        "p2": { "type": "number" },
+        "p3": { "type": "number" },
+        "p4": { "type": "number" },
+        "p5": { "type": "number" },
+        "biaya": { "type": "number" },
+        "statusCLO": { "type": "string" },
+        "statusTetap": { "type": "string" },
+        "catatan": { "type": "string" },
+        "realPeserta": { "type": "number" },
+        "jpRencana": { "type": "number" },
+        "jpReal": { "type": "number" },
+        "angRencana": { "type": "number" },
+        "angReal": { "type": "number" },
+        "waktuOk": { "type": "string" },
+        "metodeOk": { "type": "string" },
+        "kendala": { "type": "string" },
+        "rek": { "type": "string" },
+        "demo": { "type": "boolean" }
+      },
+      "required": ["kebutuhan"]
+    },
+    "IdpItem": {
+      "title": "Rencana IDP Pegawai",
+      "description": "Individual Development Plan pegawai beserta verifikasi, SKP, realisasi, dan lampiran bukti.",
+      "type": "object",
+      "properties": {
+        "pegawaiId": { "type": "string" },
+        "nama": { "type": "string" },
+        "nip": { "type": "string" },
+        "opd": { "type": "string" },
+        "kompetensi": { "type": "string" },
+        "bentuk": { "type": "string" },
+        "jp": { "type": "number" },
+        "triwulan": { "type": "string" },
+        "level": { "type": "string" },
+        "formal": { "type": "string" },
+        "sosial": { "type": "string" },
+        "pengalaman": { "type": "string" },
+        "kelompok": { "type": "string" },
+        "skp": { "type": "string" },
+        "keputusan": { "type": "string", "enum": ["Belum", "Disetujui", "Revisi", "Ditolak"] },
+        "catatanV": { "type": "string" },
+        "realJp": { "type": "number" },
+        "statusReal": { "type": "string" },
+        "dampak": { "type": "string" },
+        "demo": { "type": "boolean" }
+      },
+      "required": ["pegawaiId", "kompetensi", "nip", "opd"]
+    },
+    "F8Item": {
+      "title": "Penilaian Desain Pembelajaran (F8)",
+      "type": "object",
+      "properties": {
+        "program": { "type": "string" },
+        "tanggal": { "type": "string" },
+        "penilai": { "type": "string" },
+        "a1": { "type": "number" },
+        "a2": { "type": "number" },
+        "a3": { "type": "number" },
+        "a4": { "type": "number" },
+        "a5": { "type": "number" },
+        "a6": { "type": "number" },
+        "saran": { "type": "string" }
+      },
+      "required": ["program"]
+    },
+    "F9Item": {
+      "title": "Evaluasi Dampak Pasca-Program (F9)",
+      "type": "object",
+      "properties": {
+        "pegawaiId": { "type": "string" },
+        "nama": { "type": "string" },
+        "nip": { "type": "string" },
+        "opd": { "type": "string" },
+        "program": { "type": "string" },
+        "model": { "type": "string" },
+        "l1": { "type": "number" },
+        "l2": { "type": "number" },
+        "l3": { "type": "number" },
+        "l4": { "type": "number" },
+        "bukti": { "type": "string" },
+        "persepsi": { "type": "string" },
+        "tindak": { "type": "string" }
+      },
+      "required": ["pegawaiId", "program"]
+    },
+    "TimItem": {
+      "title": "Tim Pengembangan Kompetensi",
+      "type": "object",
+      "properties": {
+        "nama": { "type": "string" },
+        "jabatan": { "type": "string" },
+        "peran": { "type": "string" },
+        "tugas": { "type": "string" },
+        "kontak": { "type": "string" }
+      },
+      "required": ["nama"]
+    },
+    "TugasItem": {
+      "title": "Tahapan Jadwal Kerja Mundur",
+      "type": "object",
+      "properties": {
+        "urut": { "type": "number" },
+        "nama": { "type": "string" },
+        "pic": { "type": "string" },
+        "durasi": { "type": "number" },
+        "status": { "type": "string" },
+        "keluaran": { "type": "string" },
+        "catatan": { "type": "string" }
+      },
+      "required": ["urut", "nama", "durasi"]
+    },
+    "ForumItem": {
+      "title": "Forum Operasional & Strategis",
+      "type": "object",
+      "properties": {
+        "jenis": { "type": "string" },
+        "tanggal": { "type": "string" },
+        "waktu": { "type": "string" },
+        "tempat": { "type": "string" },
+        "agenda": { "type": "string" },
+        "undangan": { "type": "string" },
+        "hadir": { "type": "string" },
+        "keputusan": { "type": "string" },
+        "status": { "type": "string" }
+      },
+      "required": ["jenis"]
+    },
+    "DokItem": {
+      "title": "Pelacak Dokumen dan SK",
+      "type": "object",
+      "properties": {
+        "nama": { "type": "string" },
+        "jenis": { "type": "string" },
+        "status": { "type": "string" },
+        "nomor": { "type": "string" },
+        "tanggal": { "type": "string" },
+        "catatan": { "type": "string" }
+      },
+      "required": ["nama"]
+    },
+    "KlarItem": {
+      "title": "Klarifikasi OPD (3.5)",
+      "type": "object",
+      "properties": {
+        "opd": { "type": "string" },
+        "tanggal": { "type": "string" },
+        "kebutuhan": { "type": "string" },
+        "temuan": { "type": "string" },
+        "tindak": { "type": "string" },
+        "status": { "type": "string" }
+      },
+      "required": ["opd", "kebutuhan"]
+    },
+    "AkunItem": {
+      "title": "Akun & Peran Pengguna",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "opd", "asn", "pimpinan", "belum"] },
+        "opd": { "type": "string" },
+        "nip": { "type": "string" }
+      },
+      "required": ["role"]
+    },
+    "ConfItem": {
+      "title": "Pengaturan & Parameter Aturan Hitung",
+      "type": "object",
+      "properties": {
+        "tahunAwal": { "type": "number" },
+        "batas": { "type": "string" },
+        "kontak": { "type": "string" },
+        "targetSK": { "type": "string" },
+        "libur": { "type": "string" },
+        "jpMinimumPns": { "type": "number" },
+        "jpBatasPppk": { "type": ["number", "null"] },
+        "ambangTinggi": { "type": "number" },
+        "ambangSedang": { "type": "number" },
+        "porsiTinggi": { "type": "number" },
+        "porsiSedang": { "type": "number" },
+        "ambangF7Sesuai": { "type": "number" },
+        "ambangF7Tidak": { "type": "number" },
+        "batasAnggaranF7": { "type": "number" },
+        "ambangF8Baik": { "type": "number" },
+        "ambangF9Tinggi": { "type": "number" },
+        "ambangF9Sedang": { "type": "number" },
+        "alurSurat": { "type": "string" }
+      },
+      "required": ["tahunAwal", "targetSK"]
+    },
+    "AuditLogItem": {
+      "title": "Jejak Audit Sistem",
+      "type": "object",
+      "properties": {
+        "timestamp": { "type": "string" },
+        "actorId": { "type": "string" },
+        "actorName": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "collection": { "type": "string" },
+        "targetId": { "type": "string" },
+        "summary": { "type": "string" }
+      },
+      "required": ["timestamp", "actorId", "action", "collection"]
+    }
+  },
+  "firestore": {
+    "/opd/{docId}": { "schema": "OpdItem", "description": "Daftar OPD Kabupaten Dairi" },
+    "/pegawai/{docId}": { "schema": "PegawaiItem", "description": "Daftar pegawai PNS dan PPPK" },
+    "/profil/{docId}": { "schema": "ProfilItem", "description": "Profil kesenjangan kompetensi pegawai" },
+    "/kebprio/{slug}": { "schema": "KebPrioItem", "description": "Penetapan prioritas final F3" },
+    "/program/{docId}": { "schema": "ProgramItem", "description": "Program pembelajaran HCDP 5 tahun & F7" },
+    "/idp/{docId}": { "schema": "IdpItem", "description": "Rencana IDP pegawai" },
+    "/f8/{docId}": { "schema": "F8Item", "description": "Evaluasi desain pembelajaran F8" },
+    "/f9/{docId}": { "schema": "F9Item", "description": "Evaluasi dampak pasca-program F9" },
+    "/tim/{docId}": { "schema": "TimItem", "description": "Susunan Tim Pengembangan Kompetensi" },
+    "/tugas/{docId}": { "schema": "TugasItem", "description": "Tahapan jadwal kerja mundur" },
+    "/forum/{docId}": { "schema": "ForumItem", "description": "Forum Operasional & Strategis" },
+    "/dok/{docId}": { "schema": "DokItem", "description": "Pelacak dokumen dan SK" },
+    "/klar/{docId}": { "schema": "KlarItem", "description": "Log klarifikasi OPD (3.5)" },
+    "/akun/{uid}": { "schema": "AkunItem", "description": "Pemetaan peran akun ke OPD/NIP" },
+    "/conf/{docId}": { "schema": "ConfItem", "description": "Pengaturan & parameter aturan hitung (main)" },
+    "/auditLogs/{docId}": { "schema": "AuditLogItem", "description": "Log jejak audit aktivitas" }
+  }
+}

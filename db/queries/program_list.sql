@@ -1,0 +1,32 @@
+-- Mengambil seluruh rancangan program HCDP 5 tahun & data evaluasi F7.
+SELECT
+  id,
+  kebutuhan,
+  jenis,
+  level,
+  tujuan,
+  sasaran,
+  metode,
+  jalur,
+  penyelenggara,
+  p1,
+  p2,
+  p3,
+  p4,
+  p5,
+  biaya::FLOAT8 AS "biaya",
+  status_clo AS "statusCLO",
+  status_tetap AS "statusTetap",
+  catatan,
+  real_peserta AS "realPeserta",
+  jp_rencana::FLOAT8 AS "jpRencana",
+  jp_real::FLOAT8 AS "jpReal",
+  ang_rencana::FLOAT8 AS "angRencana",
+  ang_real::FLOAT8 AS "angReal",
+  waktu_ok AS "waktuOk",
+  metode_ok AS "metodeOk",
+  kendala,
+  rek,
+  demo
+FROM program
+ORDER BY kebutuhan ASC;

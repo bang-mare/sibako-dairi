@@ -1,0 +1,189 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasAkun() {
+      return isSignedIn() && exists(/databases/$(database)/documents/akun/$(request.auth.uid));
+    }
+
+    function akunData() {
+      return get(/databases/$(database)/documents/akun/$(request.auth.uid)).data;
+    }
+
+    function role() {
+      return hasAkun() ? akunData().role : 'belum';
+    }
+
+    function isAdmin() {
+      return role() == 'admin';
+    }
+
+    function isPimpinan() {
+      return role() == 'pimpinan';
+    }
+
+    function isOpdAdmin() {
+      return role() == 'opd' && akunData().opd is string && akunData().opd.size() > 0;
+    }
+
+    function isAsn() {
+      return role() == 'asn' && akunData().nip is string && akunData().nip.size() > 0;
+    }
+
+    function myOpd() {
+      return akunData().opd;
+    }
+
+    function myNip() {
+      return akunData().nip;
+    }
+
+    function validStr(v, maxLen) {
+      return v is string && v.size() <= maxLen;
+    }
+
+    // 1. opd: Admin full; Admin OPD baca & ubah OPD sendiri (tanpa ganti nama); Pimpinan baca.
+    match /opd/{docId} {
+      allow read: if isAdmin() || isPimpinan() || (isOpdAdmin() && resource.data.nama == myOpd());
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (isOpdAdmin()
+            && resource.data.nama == myOpd()
+            && request.resource.data.nama == resource.data.nama
+            && validStr(request.resource.data.kontak, 200)
+            && validStr(request.resource.data.catatan, 1000));
+    }
+
+    // 2. pegawai: Admin full; Admin OPD CRUD OPD sendiri; Pegawai ASN hanya baca milik sendiri; Pimpinan baca.
+    match /pegawai/{docId} {
+      allow read: if isAdmin()
+        || isPimpinan()
+        || (isOpdAdmin() && resource.data.opd == myOpd())
+        || (isAsn() && resource.data.nip == myNip());
+      allow create: if isAdmin()
+        || (isOpdAdmin()
+            && request.resource.data.opd == myOpd()
+            && validStr(request.resource.data.nama, 200)
+            && validStr(request.resource.data.nip, 30));
+      allow update: if isAdmin()
+        || (isOpdAdmin()
+            && resource.data.opd == myOpd()
+            && request.resource.data.opd == myOpd());
+      allow delete: if isAdmin() || (isOpdAdmin() && resource.data.opd == myOpd());
+    }
+
+    // 3. profil: Admin full; Admin OPD CRUD OPD sendiri; Pimpinan baca; ASN dilarang.
+    match /profil/{docId} {
+      allow read: if isAdmin() || isPimpinan() || (isOpdAdmin() && resource.data.opd == myOpd());
+      allow create: if isAdmin() || (isOpdAdmin() && request.resource.data.opd == myOpd());
+      allow update: if isAdmin() || (isOpdAdmin() && resource.data.opd == myOpd() && request.resource.data.opd == myOpd());
+      allow delete: if isAdmin() || (isOpdAdmin() && resource.data.opd == myOpd());
+    }
+
+    // 4. klar (klarifikasi 3.5): Admin full; Admin OPD CRUD OPD sendiri; Pimpinan baca; ASN dilarang.
+    match /klar/{docId} {
+      allow read: if isAdmin() || isPimpinan() || (isOpdAdmin() && resource.data.opd == myOpd());
+      allow create: if isAdmin() || (isOpdAdmin() && request.resource.data.opd == myOpd());
+      allow update: if isAdmin() || (isOpdAdmin() && resource.data.opd == myOpd() && request.resource.data.opd == myOpd());
+      allow delete: if isAdmin() || (isOpdAdmin() && resource.data.opd == myOpd());
+    }
+
+    // 5. kebprio: Admin full; Pimpinan baca/tambah/ubah; Admin OPD baca; ASN dilarang.
+    match /kebprio/{slug} {
+      allow read: if isAdmin() || isPimpinan() || isOpdAdmin();
+      allow create, update: if isAdmin() || isPimpinan();
+      allow delete: if isAdmin();
+    }
+
+    // 6. program: Admin full; Pimpinan baca & ubah (hanya statusCLO, statusTetap, catatan); Admin OPD baca.
+    match /program/{docId} {
+      allow read: if isAdmin() || isPimpinan() || isOpdAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (isPimpinan()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['statusCLO', 'statusTetap', 'catatan']));
+    }
+
+    // 7. idp: Admin full; Admin OPD baca OPD sendiri; Pegawai ASN CRUD milik sendiri kecuali keputusan & catatanV; Pimpinan baca.
+    match /idp/{docId} {
+      allow read: if isAdmin()
+        || isPimpinan()
+        || (isOpdAdmin() && resource.data.opd == myOpd())
+        || (isAsn() && resource.data.nip == myNip());
+      allow create: if isAdmin()
+        || (isAsn()
+            && request.resource.data.nip == myNip()
+            && request.resource.data.keputusan == 'Belum'
+            && (!('catatanV' in request.resource.data) || request.resource.data.catatanV == ''));
+      allow update: if isAdmin()
+        || (isAsn()
+            && resource.data.nip == myNip()
+            && request.resource.data.nip == resource.data.nip
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['keputusan', 'catatanV']));
+      allow delete: if isAdmin() || (isAsn() && resource.data.nip == myNip());
+    }
+
+    // 8. f8, f9: Admin full; Admin OPD & Pimpinan baca; ASN dilarang.
+    match /f8/{docId} {
+      allow read: if isAdmin() || isPimpinan() || isOpdAdmin();
+      allow write: if isAdmin();
+    }
+    match /f9/{docId} {
+      allow read: if isAdmin() || isPimpinan() || isOpdAdmin();
+      allow write: if isAdmin();
+    }
+
+    // 9. tim, forum, dok: Admin full; Admin OPD & Pimpinan baca; ASN dilarang.
+    match /tim/{docId} {
+      allow read: if isAdmin() || isPimpinan() || isOpdAdmin();
+      allow write: if isAdmin();
+    }
+    match /forum/{docId} {
+      allow read: if isAdmin() || isPimpinan() || isOpdAdmin();
+      allow write: if isAdmin();
+    }
+    match /dok/{docId} {
+      allow read: if isAdmin() || isPimpinan() || isOpdAdmin();
+      allow write: if isAdmin();
+    }
+
+    // 10. tugas (jadwal mundur): Admin full; seluruh pengguna terotentikasi (termasuk ASN) boleh baca.
+    match /tugas/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // 11. conf: Admin full; pengguna terotentikasi baca jadwal/parameter dasar; Admin OPD/ASN dilarang ubah.
+    match /conf/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // 12. akun: Admin kelola semua; pengguna baca profil akun miliknya sendiri.
+    match /akun/{uid} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow write: if isAdmin();
+    }
+
+    // 13. auditLogs: hanya Admin baca; pengguna terotentikasi bisa menulis jejak atas uid sendiri; tidak boleh diubah/dihapus.
+    match /auditLogs/{docId} {
+      allow read: if isAdmin();
+      allow create: if isSignedIn() && request.resource.data.actorId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // 14. dashboardSummary (counter agregat untuk peran ASN / belum diatur agar tidak membaca PII pegawai lain).
+    match /dashboardSummary/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

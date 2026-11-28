@@ -1,0 +1,73 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function akunDoc() {
+      return firestore.get(/databases/(default)/documents/akun/$(request.auth.uid)).data;
+    }
+
+    function hasAkun() {
+      return isSignedIn() && firestore.exists(/databases/(default)/documents/akun/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return hasAkun() && akunDoc().role == 'admin';
+    }
+
+    function isPimpinan() {
+      return hasAkun() && akunDoc().role == 'pimpinan';
+    }
+
+    function isOpdAdmin() {
+      return hasAkun() && akunDoc().role == 'opd';
+    }
+
+    function isAsn() {
+      return hasAkun() && akunDoc().role == 'asn';
+    }
+
+    function validAttachment() {
+      return request.resource.size <= 5 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('application/pdf')
+          || request.resource.contentType.matches('image/jpeg')
+          || request.resource.contentType.matches('image/png')
+          || request.resource.contentType.matches('application/vnd\\.openxmlformats-officedocument\\..*')
+        );
+    }
+
+    // Lampiran bukti sertifikat/realisasi IDP
+    match /attachments/idp/{idpId}/{fileName} {
+      allow read: if isAdmin()
+        || isPimpinan()
+        || (isOpdAdmin()
+            && firestore.get(/databases/(default)/documents/idp/$(idpId)).data.opd == akunDoc().opd)
+        || (isAsn()
+            && firestore.get(/databases/(default)/documents/idp/$(idpId)).data.nip == akunDoc().nip);
+
+      allow write: if validAttachment() && (
+        isAdmin()
+        || (isAsn()
+            && firestore.get(/databases/(default)/documents/idp/$(idpId)).data.nip == akunDoc().nip)
+      );
+
+      allow delete: if isAdmin()
+        || (isAsn()
+            && firestore.get(/databases/(default)/documents/idp/$(idpId)).data.nip == akunDoc().nip);
+    }
+
+    // Lampiran berkas SK / Surat / Berita Acara
+    match /attachments/dok/{dokId}/{fileName} {
+      allow read: if isAdmin() || isPimpinan() || isOpdAdmin();
+      allow write, delete: if isAdmin() && (request.method == 'delete' || validAttachment());
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

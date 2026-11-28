@@ -1,0 +1,592 @@
+<title>SIM Kompetensi Dairi</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: sidebar navigasi + area kerja; di ponsel menjadi tab geser di atas. Warna biru tinta dengan aksen jingga untuk tindakan. */
+:root{--bg:#F4F6FA;--surface:#FFFFFF;--ink:#16213A;--mute:#5B6783;--line:#D9DFEB;--brand:#1F3864;--brand-ink:#FFFFFF;--accent:#B5560C;--soft:#E8EDF7;--ok:#1E7A4C;--ok-bg:#E3F3EA;--warn:#8A5A00;--warn-bg:#FFF0CF;--bad:#A8262B;--bad-bg:#FBE4E4;--bar:#3B5B9A;--shadow:0 1px 2px rgba(22,33,58,.08)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1524;--surface:#18203A;--ink:#E7ECF7;--mute:#9AA6C2;--line:#2B3556;--brand:#2D4A80;--brand-ink:#FFFFFF;--accent:#F2A25C;--soft:#1F2A4A;--ok:#6FD4A0;--ok-bg:#16382A;--warn:#F3C766;--warn-bg:#3A2F12;--bad:#F29A9C;--bad-bg:#42191B;--bar:#7FA0E0;--shadow:none;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F1524;--surface:#18203A;--ink:#E7ECF7;--mute:#9AA6C2;--line:#2B3556;--brand:#2D4A80;--brand-ink:#FFFFFF;--accent:#F2A25C;--soft:#1F2A4A;--ok:#6FD4A0;--ok-bg:#16382A;--warn:#F3C766;--warn-bg:#3A2F12;--bad:#F29A9C;--bad-bg:#42191B;--bar:#7FA0E0;--shadow:none;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:'Public Sans',system-ui,sans-serif;font-size:14px;line-height:1.45;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}
+h1,h2,h3{margin:0;line-height:1.2}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;max-width:1280px;margin:0 auto;padding-block:16px}
+.side{position:sticky;top:16px;align-self:start;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;box-shadow:var(--shadow)}
+.brand{font-weight:700;font-size:15px;color:var(--brand);margin-bottom:2px}
+.sub{color:var(--mute);font-size:12px;margin-bottom:12px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{all:unset;cursor:pointer;padding:8px 10px;border-radius:7px;color:var(--ink);font-weight:500}
+.nav button:hover{background:var(--soft)}
+.nav button[aria-current="page"]{background:var(--brand);color:var(--brand-ink)}
+.nav button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.who{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}
+.who b{color:var(--ink)}
+.main{min-width:0}
+.head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.head h2{font-size:20px}
+.note{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 12px;margin-bottom:14px;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;box-shadow:var(--shadow);min-width:0}
+.card h3{font-size:13px;color:var(--mute);font-weight:600;margin-bottom:6px}
+.big{font-size:28px;font-weight:700;color:var(--brand);font-variant-numeric:tabular-nums}
+.small{font-size:12px;color:var(--mute)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:16px;box-shadow:var(--shadow);min-width:0}
+.panel>h3{font-size:15px;margin-bottom:10px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th{background:var(--soft);text-align:left;font-weight:600;font-size:12px;padding:7px 8px;white-space:nowrap;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.r{text-align:right}
+.btn{all:unset;cursor:pointer;background:var(--brand);color:var(--brand-ink);padding:7px 12px;border-radius:7px;font-weight:600;font-size:13px;display:inline-block}
+.btn.alt{background:var(--soft);color:var(--ink)}
+.btn.warn{background:var(--bad-bg);color:var(--bad)}
+.btn.sm{padding:3px 8px;font-size:12px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;background:var(--soft);color:var(--ink);white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(90px,170px) minmax(0,1fr) 70px;gap:8px;align-items:center;font-size:13px}
+.bar i{display:block;height:12px;background:var(--bar);border-radius:3px;min-width:2px}
+.bar .t{background:var(--soft);border-radius:3px}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.empty{color:var(--mute);padding:18px;text-align:center}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:6px 8px;min-width:0;max-width:100%}
+textarea{width:100%;min-height:60px}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button{all:unset;cursor:pointer;padding:6px 12px;border-radius:99px;background:var(--soft);font-weight:600;font-size:13px}
+.tabs button[aria-current="true"]{background:var(--brand);color:var(--brand-ink)}
+#modal{position:fixed;inset:0;background:rgba(10,15,30,.55);display:none;align-items:flex-start;justify-content:center;padding:20px 16px;overflow:auto;z-index:20}
+#modal.on{display:flex}
+.dlg{background:var(--surface);border-radius:12px;max-width:620px;width:100%;padding:18px;border:1px solid var(--line)}
+.dlg h3{font-size:17px;margin-bottom:12px}
+.f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.f label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:var(--mute)}
+.f label.w{grid-column:1/-1}
+.f label.c{flex-direction:row;align-items:center;gap:8px;font-size:13px;color:var(--ink)}
+.dlg .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:13px;display:none;z-index:30;max-width:90vw}
+@media (max-width:820px){
+.app{grid-template-columns:minmax(0,1fr);gap:12px}
+.side{position:static;padding:10px}
+.nav{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:4px}
+.nav button{white-space:nowrap}
+.who{display:none}
+.f{grid-template-columns:minmax(0,1fr)}
+.bar{grid-template-columns:100px minmax(0,1fr) 56px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand">SIM Kompetensi</div>
+    <div class="sub">BKPSDM Kabupaten Dairi</div>
+    <nav class="nav" id="nav"></nav>
+    <div class="who" id="who"></div>
+  </aside>
+  <main class="main" id="view"><div class="empty">Memuat data…</div></main>
+</div>
+<div id="modal" role="dialog" aria-modal="true"></div>
+<div id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<input type="file" id="impf" accept=".xlsx,.xls,.csv" hidden>
+<script>
+(function(){
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n};
+const fmtN=n=>new Intl.NumberFormat("id-ID",{maximumFractionDigits:1}).format(n||0);
+const rp=n=>"Rp"+new Intl.NumberFormat("id-ID",{maximumFractionDigits:0}).format(n||0);
+const pct=(a,b)=>b?Math.round(a/b*100)+"%":"–";
+const COLS=["opd","pegawai","profil","program","idp","f8","f9","akun","kebprio","conf","tim","tugas","forum","dok","klar"];
+const S={};COLS.forEach(c=>S[c]=[]);
+let db=null,userCap=null,dl=null,ME={id:"",name:"",canEdit:false,isOwner:false},ready=false,loaded={};
+let view="dasbor",evalTab="f7",flt={};
+const LEVELS=["Teknis","Operasional","Strategis"],JENIS=["Teknis","Manajerial","Sosial Kultural"],ASPEK=["Pengetahuan","Keterampilan","Perilaku"];
+const ROLES={admin:"Admin BKPSDM",opd:"Admin OPD",asn:"Pegawai ASN",pimpinan:"Pimpinan",belum:"Belum diatur"};
+
+function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",3200)}
+function fail(e){console.warn(e);toast(e&&e.code==="quota_exceeded"?"Kapasitas database penuh (maks. 25.000 dokumen).":"Gagal menyimpan. Coba lagi.")}
+const W={
+ add:(c,o)=>db?db.collection(c).add(o).catch(fail):Promise.resolve(),
+ set:(c,id,o)=>db?db.doc(c+"/"+id).set(o).catch(fail):Promise.resolve(),
+ upd:(c,id,o)=>db?db.doc(c+"/"+id).update(o).catch(fail):Promise.resolve(),
+ del:(c,id)=>db?db.doc(c+"/"+id).delete().catch(fail):Promise.resolve()
+};
+const by=(c,id)=>S[c].find(x=>x.id===id);
+const conf=()=>Object.assign({tahunAwal:2027,kontak:"",batas:""},S.conf.find(x=>x.id==="main")||{});
+const akun=()=>S.akun.find(a=>a.id===ME.id)||null;
+function role(){const a=akun();if(a&&a.role)return a.role;return (ME.canEdit||ME.isOwner)?"admin":"belum"}
+function myOpd(){const a=akun();return a?a.opd||"":""}
+function myNip(){const a=akun();return a?a.nip||"":""}
+
+/* ---------- aturan hitung ---------- */
+const skorGab=p=>{const v=[p.skorK,p.skorKinerja].map(num).filter(x=>x>0);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10:0};
+const kat=s=>!s?"":s>=2.5?"Tinggi":s>=1.5?"Sedang":"Rendah";
+const metode=a=>a==="Pengetahuan"?"Formal + Sosial":(a==="Keterampilan"||a==="Perilaku")?"Pengalaman + Sosial":"";
+const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80)||"x";
+function f3(){
+  const g={};
+  S.profil.forEach(p=>{const k=p.kebutuhan;if(!k)return;(g[k]=g[k]||{kebutuhan:k,jenis:p.jenis,aspek:p.aspek,opd:new Set(),n:0,sum:0,sc:0}).opd.add(p.opd);const s=skorGab(p);g[k].n++;if(s){g[k].sum+=s;g[k].sc++}});
+  const rows=Object.values(g).map(r=>({...r,jOpd:r.opd.size,avg:r.sc?Math.round(r.sum/r.sc*10)/10:0}));
+  const all=rows.filter(r=>r.avg).map(r=>r.avg),mean=all.length?all.reduce((a,b)=>a+b,0)/all.length:0,tot=Math.max(1,S.opd.length);
+  rows.forEach(r=>{r.kat=kat(r.avg);const sh=r.jOpd/tot;
+    r.saran=(r.kat==="Tinggi"||(sh>=1/3&&r.avg>=mean))?"Tinggi":(r.kat==="Sedang"||sh>=1/6)?"Sedang":"Rendah";
+    const fp=by("kebprio",slug(r.kebutuhan))||{};r.final=fp.final||"";r.level=fp.level||"";r.metode=metode(r.aspek)});
+  const ord={Tinggi:0,Sedang:1,Rendah:2};
+  return rows.sort((a,b)=>ord[a.saran]-ord[b.saran]||b.avg-a.avg);
+}
+const progTotPeserta=p=>[1,2,3,4,5].reduce((a,i)=>a+num(p["p"+i]),0);
+const progAng=p=>progTotPeserta(p)*num(p.biaya);
+function f7(p){
+  const rp_=num(progTotPeserta(p)?p.p1:0),pr=num(p.p1),rl=num(p.realPeserta),jr=num(p.jpRencana),jl=num(p.jpReal),ar=num(p.angRencana)||num(p.biaya)*pr,al=num(p.angReal);
+  if(!p.realPeserta&&p.realPeserta!==0||p.realPeserta==="")return null;
+  const a=pr?rl/pr:0,b=jr?jl/jr:0,c=ar?al/ar:0;
+  const st=(a>=.8&&b>=.8&&c<=1.05&&p.waktuOk==="Ya"&&p.metodeOk==="Ya")?"Sesuai":(a<.5||b<.5)?"Tidak sesuai":"Sebagian";
+  return {a,b,c,st};
+}
+const f8avg=r=>{const v=["a1","a2","a3","a4","a5","a6"].map(k=>num(r[k])).filter(x=>x>0);return v.length?v.reduce((x,y)=>x+y,0)/v.length:0};
+const f9avg=r=>{const v=["l1","l2","l3","l4"].map(k=>num(r[k])).filter(x=>x>0);return v.length?v.reduce((x,y)=>x+y,0)/v.length:0};
+
+/* ---------- izin ---------- */
+function can(c,row){
+  const r=role();
+  if(r==="admin")return true;
+  if(r==="pimpinan")return c==="program"||c==="kebprio";
+  if(r==="opd"){const o=myOpd();if(!o)return false;if(c==="opd")return !row||row.nama===o;if(c==="pegawai"||c==="profil"||c==="klar")return !row||row.opd===o;return false}
+  if(r==="asn"){if(c!=="idp")return false;if(!row)return !!myNip();const pg=by("pegawai",row.pegawaiId);return !!pg&&pg.nip===myNip()}
+  return false;
+}
+const NAV=[["dasbor","Dasbor"],["alur","Alur dan jadwal"],["forum","Forum dan dokumen"],["opd","Data OPD"],["pegawai","Pegawai"],["kesenjangan","Kesenjangan"],["program","Program HCDP"],["idp","IDP"],["evaluasi","Evaluasi"],["pengguna","Pengguna"]];
+function navOk(v){const r=role();if(v==="pengguna")return r==="admin";if(r==="belum")return v==="dasbor";if(r==="asn")return ["dasbor","alur","idp"].includes(v);return true}
+
+/* ---------- formulir generik ---------- */
+const optPeg=()=>S.pegawai.filter(p=>role()!=="opd"||p.opd===myOpd()).filter(p=>role()!=="asn"||p.nip===myNip()).map(p=>({v:p.id,t:p.nama+" – "+p.opd}));
+const optOpd=()=>S.opd.map(o=>o.nama).filter(n=>role()!=="opd"||n===myOpd());
+const sk=n=>["1","2","3","4"].slice(0,n);
+const FORMS={
+ opd:()=>[{k:"nama",l:"Nama OPD",w:1,req:1},{k:"kontak",l:"Kontak pengisi (nama/telepon)"},{k:"c1",l:"Identitas OPD lengkap",t:"check"},{k:"c2",l:"Formulir 1 Analisis Organisasi lengkap",t:"check"},{k:"c3",l:"Formulir 2 Kebutuhan Kompetensi lengkap",t:"check"},{k:"c4",l:"Data pegawai lengkap",t:"check"},{k:"catatan",l:"Catatan verifikasi",t:"area"}],
+ pegawai:()=>[{k:"nama",l:"Nama",req:1},{k:"nip",l:"NIP / NIPPPK",req:1},{k:"opd",l:"OPD",t:"sel",o:optOpd(),req:1},{k:"status",l:"Status",t:"sel",o:["PNS","PPPK"]},{k:"jabatan",l:"Jabatan"},{k:"pendidikan",l:"Pendidikan terakhir"},{k:"jpLalu",l:"JP yang sudah diikuti tahun ini",t:"num"}],
+ profil:()=>[{k:"pegawaiId",l:"Pegawai",t:"sel",o:optPeg(),req:1,w:1},{k:"kebutuhan",l:"Kebutuhan kompetensi",req:1,w:1},{k:"jenis",l:"Jenis",t:"sel",o:JENIS},{k:"aspek",l:"Aspek",t:"sel",o:ASPEK},{k:"skorK",l:"Skor kesenjangan kompetensi (1–3)",t:"sel",o:sk(3)},{k:"skorKinerja",l:"Skor kesenjangan kinerja (1–3)",t:"sel",o:sk(3)},{k:"level",l:"Level penyelesaian",t:"sel",o:LEVELS},{k:"catatan",l:"Catatan"}],
+ program:()=>[{k:"kebutuhan",l:"Program / kebutuhan kompetensi",w:1,req:1},{k:"jenis",l:"Jenis",t:"sel",o:JENIS},{k:"level",l:"Level penyelenggaraan",t:"sel",o:LEVELS},{k:"tujuan",l:"Tujuan pembelajaran",w:1},{k:"sasaran",l:"Sasaran peserta"},{k:"metode",l:"Metode",t:"sel",o:["Formal","Sosial","Pengalaman","Kombinasi"]},{k:"jalur",l:"Jalur pembelajaran",t:"sel",o:["Pelatihan Klasikal","Pelatihan Nonklasikal","Pendidikan","Rekognisi Pembelajaran Lampau","Lainnya"]},{k:"penyelenggara",l:"Penyelenggara / sumber belajar"},...[1,2,3,4,5].map(i=>({k:"p"+i,l:"Peserta tahun ke-"+i,t:"num"})),{k:"biaya",l:"Biaya per peserta (Rp)",t:"num"},{k:"statusCLO",l:"Verifikasi CLO",t:"sel",o:["Belum diperiksa","Disetujui","Revisi","Ditolak"]},{k:"statusTetap",l:"Penetapan forum strategis",t:"sel",o:["Belum","Ditetapkan","Ditunda","Dicoret"]},{k:"catatan",l:"Catatan forum",w:1}],
+ f7:()=>[{k:"realPeserta",l:"Peserta realisasi (tahun 1)",t:"num",req:1},{k:"jpRencana",l:"JP rencana",t:"num"},{k:"jpReal",l:"JP realisasi",t:"num"},{k:"angRencana",l:"Anggaran rencana (Rp)",t:"num"},{k:"angReal",l:"Anggaran realisasi (Rp)",t:"num"},{k:"waktuOk",l:"Waktu sesuai?",t:"sel",o:["Ya","Tidak"]},{k:"metodeOk",l:"Metode sesuai?",t:"sel",o:["Ya","Tidak"]},{k:"kendala",l:"Kendala",w:1},{k:"rek",l:"Rekomendasi / revisi HCDP",w:1}],
+ idp:()=>[{k:"pegawaiId",l:"Pegawai",t:"sel",o:optPeg(),req:1,w:1},{k:"kompetensi",l:"Kompetensi yang dikembangkan",req:1,w:1},{k:"bentuk",l:"Bentuk",t:"sel",o:ASPEK},{k:"jp",l:"Rencana JP",t:"num"},{k:"triwulan",l:"Triwulan",t:"sel",o:["I","II","III","IV"]},{k:"level",l:"Level pembelajaran",t:"sel",o:LEVELS},{k:"formal",l:"Metode formal"},{k:"sosial",l:"Metode sosial"},{k:"pengalaman",l:"Metode pengalaman"},{k:"kelompok",l:"Kelompok keahlian"},{k:"keputusan",l:"Hasil verifikasi",t:"sel",o:["Belum","Disetujui","Revisi","Ditolak"]},{k:"catatanV",l:"Catatan verifikator"},{k:"realJp",l:"Realisasi JP",t:"num"},{k:"statusReal",l:"Status realisasi",t:"sel",o:["","Selesai","Sebagian","Belum","Dibatalkan"]},{k:"skp",l:"Penuangan ke SKP (sasaran / indikator)",w:1},{k:"dampak",l:"Dampak pada kinerja",w:1}],
+ f8:()=>[{k:"program",l:"Program",t:"sel",o:S.program.map(p=>p.kebutuhan),req:1,w:1},{k:"tanggal",l:"Tanggal"},{k:"penilai",l:"Penilai",t:"sel",o:["Peserta","Penyelenggara","Atasan"]},...["Kejelasan tujuan","Relevansi materi","Kesesuaian metode","Narasumber","Sarana dan waktu","Dukungan penerapan"].map((l,i)=>({k:"a"+(i+1),l:l+" (1–4)",t:"sel",o:sk(4)})),{k:"saran",l:"Saran perbaikan",w:1}],
+ f9:()=>[{k:"pegawaiId",l:"Pegawai",t:"sel",o:S.pegawai.map(p=>({v:p.id,t:p.nama+" – "+p.opd})),req:1,w:1},{k:"program",l:"Program",t:"sel",o:S.program.map(p=>p.kebutuhan)},{k:"model",l:"Model evaluasi",t:"sel",o:["Kirkpatrick","RoTI","CIPPO"]},...["L1 Reaksi","L2 Pembelajaran","L3 Perilaku","L4 Hasil"].map((l,i)=>({k:"l"+(i+1),l:l+" (1–4)",t:"sel",o:sk(4)})),{k:"bukti",l:"Bukti perubahan (SKP/kinerja)",w:1},{k:"persepsi",l:"Persepsi atasan",t:"sel",o:["Meningkat","Tetap","Menurun"]},{k:"tindak",l:"Tindak lanjut",w:1}],
+
+ tim:()=>[{k:"nama",l:"Nama",req:1},{k:"jabatan",l:"Jabatan"},{k:"peran",l:"Peran dalam tim (ketua, sekretaris, anggota, pengampu OPD)",w:1},{k:"tugas",l:"Tugas utama",t:"area",w:1},{k:"kontak",l:"Kontak"}],
+ tugas:()=>[{k:"urut",l:"Urutan",t:"num",req:1},{k:"nama",l:"Tahapan",req:1,w:1},{k:"pic",l:"Penanggung jawab"},{k:"durasi",l:"Durasi (hari kerja)",t:"num",req:1},{k:"status",l:"Status",t:"sel",o:["Belum mulai","Berjalan","Selesai"]},{k:"keluaran",l:"Keluaran"},{k:"catatan",l:"Catatan",w:1}],
+ forum:()=>[{k:"jenis",l:"Jenis forum",t:"sel",o:["Operasional (CLO)","Strategis (PPK/Bupati)"],req:1},{k:"tanggal",l:"Tanggal",t:"date"},{k:"waktu",l:"Waktu"},{k:"tempat",l:"Tempat"},{k:"agenda",l:"Agenda",t:"area",w:1},{k:"undangan",l:"Yang diundang (satu per baris)",t:"area",w:1},{k:"hadir",l:"Daftar hadir (satu orang per baris: nama – jabatan/OPD)",t:"area",w:1},{k:"keputusan",l:"Keputusan forum (satu per baris)",t:"area",w:1},{k:"status",l:"Status",t:"sel",o:["Direncanakan","Terlaksana","Ditunda"]}],
+ dok:()=>[{k:"nama",l:"Dokumen",req:1,w:1},{k:"jenis",l:"Jenis",t:"sel",o:["SK","Surat","Laporan","Berita acara","Dokumen"]},{k:"status",l:"Status",t:"sel",o:["Belum","Draf","Diajukan","Diparaf","Terbit"]},{k:"nomor",l:"Nomor"},{k:"tanggal",l:"Tanggal",t:"date"},{k:"catatan",l:"Catatan",w:1}],
+ klar:()=>[{k:"opd",l:"OPD",t:"sel",o:optOpd(),req:1},{k:"tanggal",l:"Tanggal",t:"date"},{k:"kebutuhan",l:"Kebutuhan / data yang diklarifikasi",req:1,w:1},{k:"temuan",l:"Temuan / selisih",t:"area",w:1},{k:"tindak",l:"Tindak lanjut OPD",t:"area",w:1},{k:"status",l:"Status",t:"sel",o:["Terbuka","Selesai"]}],
+ akun:()=>[{k:"role",l:"Peran",t:"sel",o:Object.keys(ROLES).filter(r=>r!=="belum").map(r=>({v:r,t:ROLES[r]}))},{k:"opd",l:"OPD (untuk Admin OPD)",t:"sel",o:[""].concat(S.opd.map(o=>o.nama))},{k:"nip",l:"NIP (untuk Pegawai ASN)"}]
+};
+function fieldHtml(f,v){
+  const id="f_"+f.k,val=v==null?"":v;
+  if(f.t==="check")return `<label class="c ${f.w?"w":""}"><input type="checkbox" id="${id}" ${v?"checked":""}> ${esc(f.l)}</label>`;
+  let inp;
+  if(f.t==="sel"){const o=(f.o||[]).map(x=>typeof x==="object"?x:{v:x,t:x});inp=`<select id="${id}"><option value=""></option>${o.map(x=>`<option value="${esc(x.v)}" ${String(x.v)===String(val)?"selected":""}>${esc(x.t)}</option>`).join("")}</select>`}
+  else if(f.t==="area")inp=`<textarea id="${id}">${esc(val)}</textarea>`;
+  else inp=`<input id="${id}" type="${f.t==="num"?"number":f.t==="date"?"date":"text"}" ${f.t==="num"?'min="0" step="any"':""} value="${esc(val)}">`;
+  return `<label class="${f.w?"w":""}">${esc(f.l)}${f.req?" *":""}${inp}</label>`;
+}
+function openForm(c,id,title,key,pre){
+  const spec=FORMS[key||c](),row=id?by(c,id):(pre||{}),m=$("#modal");
+  m.innerHTML=`<form class="dlg" id="frm"><h3>${esc(title)}</h3><div class="f">${spec.map(f=>fieldHtml(f,row[f.k])).join("")}</div><div class="acts"><button type="button" class="btn alt" data-x="close">Batal</button><button class="btn" type="submit">Simpan</button></div></form>`;
+  m.classList.add("on");
+  $("#frm").onsubmit=async e=>{
+    e.preventDefault();const o={};let bad=false;
+    spec.forEach(f=>{const el=$("#f_"+f.k);let v=f.t==="check"?el.checked:(f.t==="num"?(el.value===""?"":num(el.value)):el.value.trim());if(f.req&&(v===""||v==null))bad=true;o[f.k]=v});
+    if(bad){toast("Lengkapi kolom bertanda *");return}
+    if(c==="profil"||c==="idp"||c==="f9"){const pg=by("pegawai",o.pegawaiId);if(pg){o.opd=pg.opd;o.nama=pg.nama;o.nip=pg.nip}}
+    if(c==="opd"&&!id){o.nama=o.nama}
+    if(id)await W.upd(c,id,o);else await W.add(c,o);
+    close();toast("Tersimpan");
+  };
+}
+function askDel(c,id,label){
+  const m=$("#modal");m.innerHTML=`<div class="dlg"><h3>Hapus data?</h3><p>${esc(label)}</p><div class="acts"><button class="btn alt" data-x="close">Batal</button><button class="btn warn" id="yes">Hapus</button></div></div>`;m.classList.add("on");
+  $("#yes").onclick=async()=>{await W.del(c,id);close();toast("Dihapus")};
+}
+function close(){const m=$("#modal");m.classList.remove("on");m.innerHTML=""}
+
+/* ---------- komponen tampilan ---------- */
+const pill=(t,k)=>`<span class="pill ${k||""}">${esc(t)}</span>`;
+const stK=t=>({Tinggi:"bad",Sedang:"warn",Rendah:"ok",Disetujui:"ok",Ditetapkan:"ok",Selesai:"ok",Sesuai:"ok",Revisi:"warn",Ditunda:"warn",Sebagian:"warn",Ditolak:"bad",Dicoret:"bad","Tidak sesuai":"bad"}[t]||"");
+const bars=(items,fmt)=>{const mx=Math.max(1,...items.map(i=>i[1]));return `<div class="bars">${items.map(i=>`<div class="bar"><span>${esc(i[0])}</span><span class="t"><i style="width:${Math.max(1,i[1]/mx*100)}%"></i></span><span>${fmt?fmt(i[1]):fmtN(i[1])}</span></div>`).join("")}</div>`};
+const tbl=(heads,rows,empty)=>rows.length?`<div class="tw"><table><thead><tr>${heads.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:`<div class="empty">${esc(empty||"Belum ada data.")}</div>`;
+const acts=(c,id,label,extra)=>`<span class="row">${extra||""}<button class="btn alt sm" data-act="edit" data-c="${c}" data-id="${esc(id)}">Ubah</button><button class="btn warn sm" data-act="del" data-c="${c}" data-id="${esc(id)}" data-l="${esc(label)}">Hapus</button></span>`;
+const add=(c,label,disabled)=>`<button class="btn" data-act="add" data-c="${c}" ${disabled?"disabled":""}>${esc(label)}</button>`;
+function csv(name,heads,rows){
+  if(!dl)return;
+  const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  const txt="﻿"+[heads].concat(rows).map(r=>r.map(q).join(",")).join("\r\n");
+  dl.save({filename:name,data:new Blob([txt],{type:"text/csv"})}).catch(e=>{if(e&&e.code!=="declined")toast("Unduhan tidak tersedia")});
+}
+function head(t,btns){return `<div class="head"><h2>${esc(t)}</h2><div class="row">${btns||""}</div></div>`}
+
+/* ---------- halaman ---------- */
+const VIEWS={};
+VIEWS.dasbor=()=>{
+  const lengkap=S.opd.filter(o=>o.c1&&o.c2&&o.c3&&o.c4).length,rows=f3(),tinggi=rows.filter(r=>r.saran==="Tinggi").length;
+  const tet=S.program.filter(p=>p.statusTetap==="Ditetapkan"),ang=tet.reduce((a,p)=>a+progAng(p),0),pes=tet.reduce((a,p)=>a+progTotPeserta(p),0);
+  const idpOk=S.idp.filter(i=>i.keputusan==="Disetujui"),jr=idpOk.reduce((a,i)=>a+num(i.jp),0),jl=idpOk.reduce((a,i)=>a+num(i.realJp),0);
+  const ev=S.program.map(f7).filter(Boolean),evOk=ev.filter(e=>e.st==="Sesuai").length;
+  const a8=S.f8.map(f8avg).filter(x=>x),a9=S.f9.map(f9avg).filter(x=>x),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+  const th=conf().tahunAwal,perTh=[0,1,2,3,4].map(i=>[String(num(th)+i),tet.reduce((a,p)=>a+num(p["p"+(i+1)])*num(p.biaya),0)]);
+  const jen=JENIS.map(j=>{const s=S.profil.filter(p=>p.jenis===j).map(skorGab).filter(x=>x);return [j,s.length?Math.round(avg(s)*10)/10:0]});
+  const r=role(),belum=r==="belum";
+  return head("Dasbor")+(belum?`<div class="note">Akun Anda belum diberi peran. Minta Admin BKPSDM menetapkan peran Anda di menu Pengguna. Sementara itu Anda hanya dapat melihat dasbor.</div>`:"")+
+  `<div class="grid">
+   <div class="card"><h3>OPD dengan data lengkap</h3><div class="big">${lengkap}/${S.opd.length}</div><div class="small">${pct(lengkap,S.opd.length)} dari OPD terdaftar</div></div>
+   <div class="card"><h3>Pegawai terdata</h3><div class="big">${fmtN(S.pegawai.length)}</div><div class="small">${S.pegawai.filter(p=>p.status==="PNS").length} PNS · ${S.pegawai.filter(p=>p.status==="PPPK").length} PPPK</div></div>
+   <div class="card"><h3>Kebutuhan prioritas tinggi</h3><div class="big">${tinggi}</div><div class="small">dari ${rows.length} kebutuhan kompetensi</div></div>
+   <div class="card"><h3>Program ditetapkan</h3><div class="big">${tet.length}</div><div class="small">${fmtN(pes)} peserta · ${rp(ang)}</div></div>
+   <div class="card"><h3>Realisasi JP IDP</h3><div class="big">${pct(jl,jr)}</div><div class="small">${fmtN(jl)} dari ${fmtN(jr)} JP disetujui</div></div>
+   <div class="card"><h3>Tahapan terlambat</h3><div class="big">${(()=>{const t0=new Date();t0.setHours(0,0,0,0);return jadwal().rows.filter(r=>r.sel&&r.status!=="Selesai"&&r.sel<t0).length})()}</div><div class="small">dari ${S.tugas.length} tahapan jadwal mundur</div></div>
+   <div class="card"><h3>Evaluasi</h3><div class="big">${ev.length?pct(evOk,ev.length):"–"}</div><div class="small">program sesuai rencana (F7) · F8 ${a8.length?avg(a8).toFixed(2):"–"} · F9 ${a9.length?avg(a9).toFixed(2):"–"}</div></div>
+  </div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+   <div class="panel"><h3>Rata-rata skor kesenjangan per jenis</h3>${S.profil.length?bars(jen,v=>v?v.toFixed(1):"–"):'<div class="empty">Belum ada data kesenjangan.</div>'}</div>
+   <div class="panel"><h3>Anggaran program ditetapkan per tahun</h3>${tet.length?bars(perTh,v=>rp(v)):'<div class="empty">Belum ada program yang ditetapkan.</div>'}</div>
+  </div>
+  <div class="panel"><h3>Kebutuhan kompetensi teratas</h3>${tbl(["Kebutuhan","Jenis","OPD pengusul","Pegawai","Skor","Saran prioritas"],rows.slice(0,6).map(x=>[esc(x.kebutuhan),esc(x.jenis),x.jOpd,x.n,x.avg.toFixed(1),pill(x.saran,stK(x.saran))]),"Belum ada data kesenjangan.")}</div>
+  ${S.pegawai.some(p=>p.demo)||S.opd.some(o=>o.demo)?`<div class="note">Basis data berisi <b>data contoh (fiktif)</b> untuk latihan.${role()==="admin"?` <button class="btn warn sm" data-act="clrdemo">Hapus semua data contoh</button>`:""}</div>`:""}`;
+};
+VIEWS.opd=()=>{
+  const rows=S.opd.slice().sort((a,b)=>a.nama.localeCompare(b.nama)).filter(o=>role()!=="opd"||o.nama===myOpd());
+  const ck=v=>v?pill("Ya","ok"):pill("Belum","warn");
+  return head("Data OPD",(role()==="admin"?add("opd","Tambah OPD"):"")+`<button class="btn alt" data-act="csv" data-c="opd">Unduh CSV</button>`)+
+  `<div class="note">Batas pengisian: ${esc(conf().batas||"belum ditetapkan")}${conf().kontak?" · Kontak: "+esc(conf().kontak):""}. Centang kelengkapan memakai empat bagian instrumen: identitas, F1, F2, dan data pegawai.</div>
+  <div class="panel">${tbl(["OPD","Identitas","F1","F2","Data pegawai","Pegawai","% lengkap","Catatan",""],rows.map(o=>{const n=S.pegawai.filter(p=>p.opd===o.nama).length,k=[o.c1,o.c2,o.c3,o.c4].filter(Boolean).length;return [esc(o.nama),ck(o.c1),ck(o.c2),ck(o.c3),ck(o.c4),n,Math.round(k/4*100)+"%",esc(o.catatan),can("opd",o)?acts("opd",o.id,o.nama):""]}),"Belum ada OPD. Admin BKPSDM menambahkan daftar OPD lebih dulu.")}</div>`;
+};
+VIEWS.pegawai=()=>{
+  let rows=S.pegawai.filter(p=>role()!=="opd"||p.opd===myOpd());
+  const q=(flt.pq||"").toLowerCase(),fo=flt.po||"";
+  rows=rows.filter(p=>(!fo||p.opd===fo)&&(!q||(p.nama+" "+p.nip+" "+p.jabatan).toLowerCase().includes(q))).sort((a,b)=>(a.opd+a.nama).localeCompare(b.opd+b.nama));
+  const shown=rows.slice(0,200);
+  return head("Pegawai",(can("pegawai")?add("pegawai","Tambah pegawai")+`<button class="btn" data-act="impick">Impor dari Excel</button><button class="btn alt" data-act="tpl">Template xlsx</button>`:"")+`<button class="btn alt" data-act="csv" data-c="pegawai">Unduh CSV</button>`)+
+  `<div class="filters"><input id="pq" placeholder="Cari nama, NIP, jabatan" value="${esc(flt.pq||"")}"><select id="po"><option value="">Semua OPD</option>${S.opd.map(o=>`<option ${o.nama===fo?"selected":""}>${esc(o.nama)}</option>`).join("")}</select></div>
+  <div class="panel">${tbl(["Nama","NIP","OPD","Status","Jabatan","Pendidikan","JP tahun ini","JP kurang (PNS)",""],shown.map(p=>[esc(p.nama),esc(p.nip),esc(p.opd),esc(p.status),esc(p.jabatan),esc(p.pendidikan),fmtN(num(p.jpLalu)),p.status==="PNS"?Math.max(0,20-num(p.jpLalu)):"",can("pegawai",p)?acts("pegawai",p.id,p.nama):""]),"Belum ada pegawai.")}${rows.length>200?`<div class="small" style="padding-top:8px">Menampilkan 200 dari ${rows.length}. Gunakan pencarian atau filter OPD.</div>`:""}</div>`;
+};
+VIEWS.kesenjangan=()=>{
+  const rows=f3(),pr=S.profil.filter(p=>role()!=="opd"||p.opd===myOpd());
+  const tab=flt.kt||"f3";
+  return head("Analisis kesenjangan",(can("profil")?add("profil","Tambah profil kebutuhan"):"")+`<button class="btn alt" data-act="csv" data-c="f3">Unduh CSV</button>`)+
+  `<div class="tabs"><button data-act="kt" data-v="f3" aria-current="${tab==="f3"}">Gabungan per kebutuhan (F3)</button><button data-act="kt" data-v="profil" aria-current="${tab==="profil"}">Profil per pegawai</button><button data-act="kt" data-v="klar" aria-current="${tab==="klar"}">Klarifikasi OPD (3.5)</button></div>`+
+  (tab==="klar"?`<div class="panel"><div class="head"><h3>Klarifikasi dengan OPD</h3>${can("klar")?add("klar","Tambah klarifikasi"):""}</div>${tbl(["OPD","Tanggal","Kebutuhan / data","Temuan","Tindak lanjut","Status",""],S.klar.filter(k=>role()!=="opd"||k.opd===myOpd()).map(k=>[esc(k.opd),esc(k.tanggal),esc(k.kebutuhan),esc(k.temuan),esc(k.tindak),pill(k.status||"Terbuka",k.status==="Selesai"?"ok":"warn"),can("klar",k)?acts("klar",k.id,k.opd+" – "+k.kebutuhan):""]),"Belum ada catatan klarifikasi.")}</div>`:tab==="f3"?`<div class="note">Saran prioritas: Tinggi bila kategori Tinggi, atau diusulkan ≥1/3 dari seluruh OPD dan skor ≥ rata-rata kebutuhan; Sedang bila kategori Sedang atau ≥1/6 OPD. Aturan ini usulan Tim; keputusan akhir ada di kolom Prioritas final.</div>
+  <div class="panel">${tbl(["Kebutuhan","Jenis","Aspek","OPD pengusul","Pegawai","Skor rata-rata","Kategori","Metode","Saran","Prioritas final","Level",""],rows.map(r=>[esc(r.kebutuhan),esc(r.jenis),esc(r.aspek),r.jOpd,r.n,r.avg.toFixed(1),pill(r.kat,stK(r.kat)),esc(r.metode),pill(r.saran,stK(r.saran)),r.final?pill(r.final,stK(r.final)):"–",esc(r.level||"–"),(role()==="admin"||role()==="pimpinan")?`<button class="btn alt sm" data-act="prio" data-k="${esc(r.kebutuhan)}">Tetapkan</button>`:""]),"Belum ada profil kebutuhan.")}</div>`:
+  `<div class="panel">${tbl(["Pegawai","OPD","Kebutuhan","Jenis","Aspek","Skor K","Skor kinerja","Gabungan","Kategori","Level",""],pr.map(p=>{const s=skorGab(p);return [esc(p.nama),esc(p.opd),esc(p.kebutuhan),esc(p.jenis),esc(p.aspek),esc(p.skorK),esc(p.skorKinerja),s||"–",s?pill(kat(s),stK(kat(s))):"",esc(p.level),can("profil",p)?acts("profil",p.id,p.nama+" – "+p.kebutuhan):""]}).slice(0,300),"Belum ada profil kebutuhan.")}</div>`);
+};
+VIEWS.program=()=>{
+  const th=num(conf().tahunAwal),tet=S.program.filter(p=>p.statusTetap==="Ditetapkan");
+  const sum=(arr,i)=>arr.reduce((a,p)=>a+num(p["p"+i]),0);
+  const top=f3().filter(r=>(r.final||r.saran)==="Tinggi"&&!S.program.some(p=>p.kebutuhan===r.kebutuhan));
+  return head("Program HCDP",(can("program")||role()==="admin"?add("program","Tambah program")+(top.length&&role()==="admin"?`<button class="btn alt" data-act="gen">Buat dari ${top.length} kebutuhan prioritas</button>`:""):"")+`<button class="btn alt" data-act="ringkas">Ringkasan HCDP (HTML)</button><button class="btn alt" data-act="csv" data-c="program">Unduh CSV</button>`)+
+  `<div class="panel"><h3>Daftar program</h3>${tbl(["Program","Level","Metode","Peserta 5 th","Biaya/peserta","Total anggaran","Verifikasi CLO","Penetapan",""],S.program.map(p=>[esc(p.kebutuhan),esc(p.level),esc(p.metode),fmtN(progTotPeserta(p)),rp(num(p.biaya)),rp(progAng(p)),pill(p.statusCLO||"Belum diperiksa",stK(p.statusCLO)),pill(p.statusTetap||"Belum",stK(p.statusTetap)),(role()==="admin"||role()==="pimpinan")?acts("program",p.id,p.kebutuhan):""]),"Belum ada program. Tambahkan manual atau buat dari kebutuhan prioritas.")}</div>
+  <div class="panel"><h3>Rekap rencana (program ditetapkan)</h3>${tbl(["Tahun","Peserta","Anggaran"],[1,2,3,4,5].map(i=>[th+i-1,fmtN(sum(tet,i)),rp(tet.reduce((a,p)=>a+num(p["p"+i])*num(p.biaya),0))]).concat([["<b>Total</b>","<b>"+fmtN(tet.reduce((a,p)=>a+progTotPeserta(p),0))+"</b>","<b>"+rp(tet.reduce((a,p)=>a+progAng(p),0))+"</b>"]]),"")}</div>`;
+};
+VIEWS.idp=()=>{
+  let rows=S.idp.filter(i=>role()!=="opd"||i.opd===myOpd());
+  if(role()==="asn")rows=rows.filter(i=>i.nip===myNip());
+  const lv=flt.il||"";rows=rows.filter(i=>!lv||i.level===lv);
+  const ok=rows.filter(i=>i.keputusan==="Disetujui"),jr=ok.reduce((a,i)=>a+num(i.jp),0),jl=ok.reduce((a,i)=>a+num(i.realJp),0);
+  const rec=LEVELS.map(l=>{const x=ok.filter(i=>i.level===l);return [l,x.length,x.reduce((a,i)=>a+num(i.jp),0),x.reduce((a,i)=>a+num(i.realJp),0)]});
+  return head("Rencana IDP",(can("idp")?add("idp","Tambah rencana IDP"):"")+`<button class="btn alt" data-act="csv" data-c="idp">Unduh CSV</button>`)+
+  (role()==="asn"&&!myNip()?`<div class="note">NIP Anda belum dikaitkan. Minta Admin BKPSDM mengisi NIP pada akun Anda di menu Pengguna.</div>`:"")+
+  `<div class="grid"><div class="card"><h3>Rencana disetujui</h3><div class="big">${ok.length}</div><div class="small">dari ${rows.length} rencana</div></div><div class="card"><h3>Realisasi JP</h3><div class="big">${pct(jl,jr)}</div><div class="small">${fmtN(jl)} dari ${fmtN(jr)} JP</div></div></div>
+  <div class="panel"><h3>Rekap per level (rencana disetujui)</h3>${tbl(["Level","Rencana","JP rencana","JP realisasi","%"],rec.map(r=>[r[0],r[1],fmtN(r[2]),fmtN(r[3]),pct(r[3],r[2])]),"")}</div>
+  <div class="panel"><h3>Rekap per kelompok keahlian (rencana disetujui)</h3>${tbl(["Kelompok keahlian","Rencana","JP rencana","JP realisasi"],Object.entries(ok.reduce((m,i)=>{const k=i.kelompok||"(belum diisi)";(m[k]=m[k]||[0,0,0]);m[k][0]++;m[k][1]+=num(i.jp);m[k][2]+=num(i.realJp);return m},{})).map(([k,v])=>[esc(k),v[0],fmtN(v[1]),fmtN(v[2])]),"")}</div>
+  <div class="filters"><select id="il"><option value="">Semua level</option>${LEVELS.map(l=>`<option ${l===lv?"selected":""}>${l}</option>`).join("")}</select></div>
+  <div class="panel">${tbl(["Pegawai","OPD","Kompetensi","Bentuk","Metode disarankan","Kelompok keahlian","SKP","JP","Tw","Level","Verifikasi","Realisasi JP","Status",""],rows.slice(0,300).map(i=>[esc(i.nama),esc(i.opd),esc(i.kompetensi),esc(i.bentuk),esc(metode(i.bentuk)),esc(i.kelompok),esc(i.skp),fmtN(num(i.jp)),esc(i.triwulan),esc(i.level),pill(i.keputusan||"Belum",stK(i.keputusan)),i.realJp===""||i.realJp==null?"–":fmtN(num(i.realJp)),i.statusReal?pill(i.statusReal,stK(i.statusReal)):"",can("idp",i)?acts("idp",i.id,i.nama+" – "+i.kompetensi):""]),"Belum ada rencana IDP.")}</div>`;
+};
+VIEWS.evaluasi=()=>{
+  const t=evalTab,tabs=`<div class="tabs">${[["f7","F7 Kesesuaian rencana"],["f8","F8 Desain pembelajaran"],["f9","F9 Pasca-program"],["rk","Rekap evaluasi"]].map(x=>`<button data-act="et" data-v="${x[0]}" aria-current="${t===x[0]}">${x[1]}</button>`).join("")}</div>`;
+  const staff=role()==="admin";
+  if(t==="f7"){
+    return head("Evaluasi")+tabs+`<div class="note">Status: Sesuai bila peserta dan JP ≥80%, anggaran ≤105% rencana, waktu dan metode sesuai; Tidak sesuai bila peserta atau JP &lt;50%; selain itu Sebagian (usulan Tim).</div><div class="panel">${tbl(["Program","Peserta rencana","Peserta real.","% peserta","% JP","% anggaran","Status","Kendala",""],S.program.filter(p=>p.statusTetap==="Ditetapkan"||f7(p)).map(p=>{const e=f7(p);return [esc(p.kebutuhan),esc(p.p1),e?esc(p.realPeserta):"–",e?Math.round(e.a*100)+"%":"–",e?Math.round(e.b*100)+"%":"–",e?Math.round(e.c*100)+"%":"–",e?pill(e.st,stK(e.st)):"Belum dinilai",esc(p.kendala),staff?`<button class="btn alt sm" data-act="f7" data-id="${esc(p.id)}">Isi evaluasi</button>`:""]}),"Belum ada program ditetapkan untuk dievaluasi.")}</div>`;
+  }
+  if(t==="f8"){
+    const by_={};S.f8.forEach(r=>{(by_[r.program]=by_[r.program]||[]).push(f8avg(r))});
+    return head("Evaluasi",staff?add("f8","Tambah penilaian"):"")+tabs+`<div class="panel"><h3>Rata-rata per program</h3>${Object.keys(by_).length?bars(Object.entries(by_).map(([k,v])=>[k,v.reduce((a,b)=>a+b,0)/v.length]),v=>v.toFixed(2)):'<div class="empty">Belum ada penilaian.</div>'}</div><div class="panel">${tbl(["Program","Tanggal","Penilai","Rata-rata","Kategori","Saran",""],S.f8.map(r=>{const a=f8avg(r);return [esc(r.program),esc(r.tanggal),esc(r.penilai),a.toFixed(2),pill(a>=3?"Baik":"Perlu perbaikan",a>=3?"ok":"warn"),esc(r.saran),staff?acts("f8",r.id,r.program):""]}),"Belum ada penilaian desain.")}</div>`;
+  }
+  if(t==="rk"){
+    const prs=S.program.filter(p=>p.statusTetap==="Ditetapkan"||f7(p)),avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2):"–";
+    const rek=prs.filter(p=>p.rek);
+    return head("Evaluasi",`<button class="btn alt" data-act="csv" data-c="rekap">Unduh CSV</button>`)+tabs+`<div class="panel"><h3>Rekap per program</h3>${tbl(["Program","Status F7","% peserta","% JP","% anggaran","F8 rata-rata","F9 responden","F9 rata-rata"],prs.map(p=>{const e=f7(p),a8=S.f8.filter(r=>r.program===p.kebutuhan).map(f8avg).filter(Boolean),a9=S.f9.filter(r=>r.program===p.kebutuhan).map(f9avg).filter(Boolean);return [esc(p.kebutuhan),e?pill(e.st,stK(e.st)):"Belum dinilai",e?Math.round(e.a*100)+"%":"–",e?Math.round(e.b*100)+"%":"–",e?Math.round(e.c*100)+"%":"–",avg(a8),a9.length,avg(a9)]}),"Belum ada program untuk direkap.")}</div><div class="panel"><h3>Rekomendasi perbaikan HCDP</h3>${tbl(["Program","Rekomendasi","Kendala"],rek.map(p=>[esc(p.kebutuhan),esc(p.rek),esc(p.kendala)]),"Belum ada rekomendasi.")}</div>`;
+  }
+  return head("Evaluasi",staff?add("f9","Tambah evaluasi dampak"):"")+tabs+`<div class="panel">${tbl(["Pegawai","Program","Model","L1","L2","L3","L4","Rata-rata","Dampak","Persepsi atasan",""],S.f9.map(r=>{const a=f9avg(r),k=a>=3.5?"Tinggi":a>=2.5?"Sedang":"Rendah";return [esc(r.nama),esc(r.program),esc(r.model),esc(r.l1),esc(r.l2),esc(r.l3),esc(r.l4),a.toFixed(2),pill(k,k==="Tinggi"?"ok":k==="Sedang"?"warn":"bad"),esc(r.persepsi),staff?acts("f9",r.id,r.nama):""]}),"Belum ada evaluasi dampak.")}</div>`;
+};
+
+/* ---------- tanggal, jadwal mundur ---------- */
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const parseD=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||"");return m?new Date(+m[1],+m[2]-1,+m[3]):null};
+const fD=d=>d?d.toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"}):"–";
+const libSet=()=>new Set(String(conf().libur||"").split(/[\s,;]+/).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)));
+const isWork=(d,L)=>{const w=d.getDay();return w!==0&&w!==6&&!L.has(iso(d))};
+function wdBack(d,n,L){const x=new Date(d);while(n>0){x.setDate(x.getDate()-1);if(isWork(x,L))n--}return x}
+function jadwal(){
+  const L=libSet(),t=parseD(conf().targetSK||"2027-05-14"),rows=S.tugas.slice().sort((a,b)=>num(a.urut)-num(b.urut)).map(r=>({...r}));
+  if(!t||!rows.length)return {rows,L,t};
+  let end=isWork(t,L)?t:wdBack(t,1,L);
+  for(let i=rows.length-1;i>=0;i--){rows[i].sel=end;rows[i].mul=wdBack(end,Math.max(0,num(rows[i].durasi)-1),L);end=wdBack(rows[i].mul,1,L)}
+  return {rows,L,t};
+}
+const TUGAS_STD=[["Konfirmasi periode RPJMD/HCDP; terbitkan SK struktur ASN Corpu","Ketua Tim, Kabid, Bagian Hukum",15,"SK struktur Corpu"],["Surat permintaan data dan distribusi instrumen ke OPD","Ketua Tim, Sekda/Kepala BKPSDM",3,"Surat terkirim"],["OPD mengisi instrumen data dasar (F1–F2, data pegawai)","OPD",15,"Instrumen terisi"],["Verifikasi dan rekap data (3.3)","Tim",8,"Rekap kompetensi"],["Analisis kesenjangan (3.4)","Tim",10,"F3 gabungan"],["Klarifikasi OPD (3.5)","Tim, OPD",7,"Berita acara klarifikasi"],["Laporan data dasar ke Dewan Pengarah (3.6)","Ketua Tim, CLO",5,"Laporan dan keputusan arah"],["Desain pembelajaran dan anggaran (F4–F5)","Tim, Kelompok Keahlian",15,"Desain dan usulan anggaran"],["Forum operasional – verifikasi CLO","CLO, Tim",3,"Hasil verifikasi"],["Penyusunan dokumen HCDP","Tim",15,"Draf HCDP"],["Forum strategis – persetujuan PPK","Bupati/Dewan Pengarah",3,"Persetujuan HCDP"],["Proses penetapan SK Bupati (Bagian Hukum, paraf, tanda tangan)","Bagian Hukum, Sekda",10,"SK Penetapan HCDP"]].map((x,i)=>({urut:i+1,nama:x[0],pic:x[1],durasi:x[2],keluaran:x[3],status:"Belum mulai"}));
+const DOK_STD=[["Surat permintaan data ke OPD","Surat"],["SK Struktur ASN Corpu","SK"],["Laporan data dasar kepada Dewan Pengarah (3.6)","Laporan"],["Berita acara klarifikasi OPD (3.5)","Berita acara"],["Berita acara Forum Operasional","Berita acara"],["Berita acara Forum Strategis","Berita acara"],["Dokumen HCDP Instansi (final)","Dokumen"],["SK Penetapan HCDP","SK"]].map(x=>({nama:x[0],jenis:x[1],status:"Belum"}));
+const LEGAL=["UU 20/2023 tentang ASN, Pasal 49 (hak dan kewajiban pengembangan kompetensi)","PP 11/2017 jo PP 17/2020, Pasal 203 (PNS paling sedikit 20 JP per tahun)","PerLAN 6/2023 tentang Pengembangan Kompetensi ASN melalui ASN Corpu (strategi 10:20:70; pendanaan Pasal 26)","Keputusan Kepala LAN 306/2024, 604/2025 (HCDP) dan 605/2025 (IDP)","Batas JP bagi PPPK: ikuti ketentuan yang berlaku (belum dikonfirmasi)"];
+
+/* ---------- halaman baru ---------- */
+VIEWS.alur=()=>{
+  const adm=role()==="admin",J=jadwal(),today=new Date();today.setHours(0,0,0,0);
+  const lengkap=S.opd.filter(o=>o.c1&&o.c2&&o.c3&&o.c4).length,tet=S.program.filter(p=>p.statusTetap==="Ditetapkan").length,idpOk=S.idp.filter(i=>i.keputusan==="Disetujui").length,ev=S.program.map(f7).filter(Boolean).length;
+  const skH=S.dok.find(d=>/penetapan hcdp/i.test(d.nama||"")),skH_ok=skH&&skH.status==="Terbit";
+  const L7=[["1–2","Dasar hukum dan susunan tim",S.tim.length+" anggota tim",S.tim.length>0,S.tim.length>0],
+   ["3","Data dasar dan kesenjangan",lengkap+"/"+S.opd.length+" OPD lengkap · "+fmtN(S.pegawai.length)+" pegawai · "+S.profil.length+" profil",S.opd.length>0&&lengkap===S.opd.length&&S.profil.length>0,S.pegawai.length+S.profil.length>0],
+   ["4","Desain pembelajaran dan anggaran",S.program.length+" program",S.program.length>0&&S.program.every(p=>p.statusCLO==="Disetujui"),S.program.length>0],
+   ["5","Penetapan HCDP",tet+" program ditetapkan · SK HCDP: "+(skH?skH.status:"belum dicatat"),!!skH_ok,tet>0],
+   ["6","IDP pegawai",S.idp.length+" rencana · "+idpOk+" disetujui",S.idp.length>0&&idpOk===S.idp.length,S.idp.length>0],
+   ["7","Evaluasi",ev+" program dievaluasi · F8 "+S.f8.length+" · F9 "+S.f9.length,S.program.length>0&&ev===S.program.length,ev+S.f8.length+S.f9.length>0]];
+  const road=`<div class="panel"><h3>Tujuh langkah (status dihitung dari data aplikasi)</h3>${tbl(["Langkah","Kegiatan","Ringkasan data","Status"],L7.map(x=>[x[0],esc(x[1]),esc(x[2]),x[3]?pill("Selesai","ok"):x[4]?pill("Berjalan","warn"):pill("Belum","")]),"")}</div>`;
+  const legal=`<div class="panel"><h3>Dasar hukum</h3><ul class="small" style="margin-left:18px">${LEGAL.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><div class="small" style="margin-top:6px">Skala 1–3/1–4, ambang kategori, aturan prioritas dan status F7 adalah usulan Tim, bukan ketentuan LAN.</div></div>`;
+  const tim=`<div class="panel"><div class="head"><h3>Tim Pengembangan Kompetensi</h3>${adm?add("tim","Tambah anggota"):""}</div>${tbl(["Nama","Jabatan","Peran","Tugas utama","Kontak",""],S.tim.map(t=>[esc(t.nama),esc(t.jabatan),esc(t.peran),esc(t.tugas),esc(t.kontak),adm?acts("tim",t.id,t.nama):""]),"Belum ada anggota tim.")}</div>`;
+  const rowsJ=J.rows,late=r=>r.sel&&r.status!=="Selesai"&&r.sel<today;
+  const first=rowsJ.length&&rowsJ[0].mul?rowsJ[0].mul:null,diff=first?Math.round((first-today)/864e5):null;
+  const jd=`<div class="panel"><div class="head"><h3>Jadwal kerja mundur</h3><div class="row">${adm?(S.tugas.length?"":`<button class="btn alt" data-act="std" data-c="tugas">Buat jadwal standar</button>`)+add("tugas","Tambah tahapan"):""}<button class="btn alt" data-act="csv" data-c="tugas">Unduh CSV</button></div></div>
+   <div class="filters"><label class="small">Target SK Penetapan HCDP ditandatangani<input id="tg_t" type="date" value="${esc(conf().targetSK||"2027-05-14")}" ${adm?"":"disabled"}></label><label class="small" style="flex:1;min-width:220px">Libur nasional/cuti bersama (YYYY-MM-DD, pisahkan spasi atau koma)<input id="tg_l" value="${esc(conf().libur||"")}" ${adm?"":"disabled"}></label>${adm?`<button class="btn" data-act="savetg">Simpan</button>`:""}</div>
+   <div class="note">Tanggal dihitung mundur dalam hari kerja (Senin–Jumat, tanpa libur yang Anda isi). Durasi dan urutan adalah usulan Tim.${first?` Rangkaian paling lambat dimulai <b>${fD(first)}</b> (${diff>=0?diff+" hari lagi":"terlambat "+(-diff)+" hari"}).`:""}</div>
+   ${tbl(["No","Tahapan","PIC","Durasi","Mulai","Selesai","Status","Keluaran",""],rowsJ.map(r=>[esc(r.urut),esc(r.nama),esc(r.pic),esc(r.durasi),fD(r.mul),fD(r.sel),late(r)?pill("Terlambat","bad"):pill(r.status||"Belum mulai",r.status==="Selesai"?"ok":r.status==="Berjalan"?"warn":""),esc(r.keluaran),adm?acts("tugas",r.id,r.nama):""]),"Belum ada tahapan. Admin dapat membuat jadwal standar dua belas tahapan.")}</div>`;
+  return head("Alur dan jadwal")+road+jd+tim+legal;
+};
+const fJenis=f=>/Strategis/.test(f.jenis||"")?"Strategis":"Operasional";
+VIEWS.forum=()=>{
+  const adm=role()==="admin";
+  const sk1=S.dok.find(d=>/struktur/i.test(d.nama||"")),sk2=S.dok.find(d=>/penetapan hcdp/i.test(d.nama||""));
+  const warn=sk2&&["Diajukan","Diparaf","Terbit"].includes(sk2.status)&&!(sk1&&sk1.status==="Terbit");
+  const fr=S.forum.slice().sort((a,b)=>String(a.tanggal||"").localeCompare(String(b.tanggal||"")));
+  return head("Forum dan dokumen")+
+  `<div class="panel"><div class="head"><h3>Forum</h3>${adm?add("forum","Tambah forum"):""}</div><div class="note">Urutan: SK struktur Corpu → Forum Operasional (CLO) → Forum Strategis (Bupati/PPK) → SK Penetapan HCDP. Tombol Paket menghasilkan undangan, daftar hadir, dan berita acara dalam satu berkas HTML yang bisa dicetak.</div>
+  ${tbl(["Forum","Tanggal","Tempat","Agenda","Hadir","Keputusan","Status",""],fr.map(f=>[esc(f.jenis),esc(f.tanggal),esc(f.tempat),esc(f.agenda),String(f.hadir||"").split("\n").filter(x=>x.trim()).length,String(f.keputusan||"").split("\n").filter(x=>x.trim()).length,pill(f.status||"Direncanakan",f.status==="Terlaksana"?"ok":f.status==="Ditunda"?"warn":""),`<span class="row"><button class="btn alt sm" data-act="paket" data-id="${esc(f.id)}">Paket</button>${adm?`<button class="btn alt sm" data-act="edit" data-c="forum" data-id="${esc(f.id)}">Ubah</button><button class="btn warn sm" data-act="del" data-c="forum" data-id="${esc(f.id)}" data-l="${esc(f.jenis)}">Hapus</button>`:""}</span>`]),"Belum ada forum.")}</div>
+  <div class="panel"><div class="head"><h3>Dokumen dan SK</h3><div class="row">${adm?(S.dok.length?"":`<button class="btn alt" data-act="std" data-c="dok">Buat daftar standar</button>`)+add("dok","Tambah dokumen"):""}</div></div>
+  ${warn?`<div class="note" style="border-color:#c0392b">SK Penetapan HCDP sudah diajukan atau terbit, tetapi SK Struktur ASN Corpu belum berstatus Terbit. Terbitkan SK struktur lebih dulu.</div>`:""}
+  ${tbl(["Dokumen","Jenis","Status","Nomor","Tanggal","Catatan",""],S.dok.map(d=>[esc(d.nama),esc(d.jenis),pill(d.status||"Belum",d.status==="Terbit"?"ok":d.status==="Belum"?"":"warn"),esc(d.nomor),esc(d.tanggal),esc(d.catatan),adm?acts("dok",d.id,d.nama):""]),"Belum ada dokumen. Admin dapat membuat daftar standar.")}</div>`;
+};
+function docHtml(title,body,demo){return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font:12pt/1.5 "Times New Roman",serif;margin:2.2cm;color:#000}h1{font-size:14pt;text-align:center;margin:0 0 4px}h2{font-size:12pt;margin:18px 0 6px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:5px 7px;vertical-align:top;font-size:11pt}th{background:#eee}.pg{page-break-after:always}.c{text-align:center}.sig{margin-top:40px;display:flex;justify-content:space-between}.sig div{width:45%;text-align:center}.demo{border:2px solid #b00;color:#b00;padding:6px;margin-bottom:12px;font:bold 10pt sans-serif}</style></head><body>${demo?'<div class="demo">DATA CONTOH (FIKTIF) – bukan dokumen resmi</div>':""}${body}</body></html>`}
+function saveHtml(name,html){dlBlob(name,new Blob([html],{type:"text/html"}))}
+function genPaket(f){
+  const jn=fJenis(f),ket=jn==="Strategis"?"Bupati selaku Pejabat Pembina Kepegawaian":"Chief Learning Officer (CLO)",tgl=parseD(f.tanggal),tg=tgl?tgl.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}):"[hari, tanggal]";
+  const lines=t=>String(t||"").split("\n").map(x=>x.trim()).filter(Boolean),demo=!!f.demo;
+  const ag=lines(f.agenda),und=lines(f.undangan),hd=lines(f.hadir),kp=lines(f.keputusan);
+  const undg=`<div class="pg"><p>Nomor: [nomor surat]<br>Lampiran: –<br>Hal: <b>Undangan Forum ${jn} Penyusunan HCDP</b></p><p>Yth.<br>${und.length?und.map(x=>esc(x)).join("<br>"):"[daftar yang diundang]"}<br>di tempat</p><p>Dalam rangka penyusunan Human Capital Development Plan (HCDP) Instansi Kabupaten Dairi, kami mengundang Bapak/Ibu untuk menghadiri Forum ${jn} yang dipimpin oleh ${esc(ket)}, pada:</p><table><tr><td style="width:25%">Hari, tanggal</td><td>${esc(tg)}</td></tr><tr><td>Waktu</td><td>${esc(f.waktu||"[waktu]")}</td></tr><tr><td>Tempat</td><td>${esc(f.tempat||"[tempat]")}</td></tr><tr><td>Agenda</td><td>${ag.length?ag.map((x,i)=>(i+1)+". "+esc(x)).join("<br>"):"[agenda]"}</td></tr></table><p>Demikian undangan ini disampaikan. Atas perhatian dan kehadiran Bapak/Ibu, kami ucapkan terima kasih.</p><div class="sig"><div></div><div>Kepala BKPSDM Kabupaten Dairi<br><br><br><br>[nama dan NIP]</div></div></div>`;
+  const dh=`<div class="pg"><h1>DAFTAR HADIR</h1><p class="c">Forum ${jn} Penyusunan HCDP Kabupaten Dairi<br>${esc(tg)} · ${esc(f.tempat||"")}</p><table><tr><th style="width:6%">No</th><th>Nama / jabatan / OPD</th><th style="width:28%">Tanda tangan</th></tr>${(hd.length?hd:Array(15).fill("")).map((x,i)=>`<tr><td class="c">${i+1}</td><td>${esc(x)}</td><td></td></tr>`).join("")}</table></div>`;
+  const ba=`<div><h1>BERITA ACARA</h1><p class="c">Forum ${jn} Penyusunan HCDP Kabupaten Dairi</p><p>Pada ${esc(tg)}, bertempat di ${esc(f.tempat||"[tempat]")}, telah dilaksanakan Forum ${jn} yang dipimpin oleh ${esc(ket)} dan dihadiri ${hd.length||"[jumlah]"} peserta sebagaimana daftar hadir terlampir.</p><h2>Agenda</h2><p>${ag.length?ag.map((x,i)=>(i+1)+". "+esc(x)).join("<br>"):"[agenda]"}</p><h2>Keputusan</h2><p>${kp.length?kp.map((x,i)=>(i+1)+". "+esc(x)).join("<br>"):"[keputusan forum]"}</p><p>Demikian berita acara ini dibuat untuk dipergunakan sebagaimana mestinya.</p><div class="sig"><div>Pimpinan Forum<br>${esc(ket)}<br><br><br>[nama]</div><div>Notulis<br><br><br><br>[nama]</div></div></div>`;
+  saveHtml("paket-forum-"+jn.toLowerCase()+".html",docHtml("Paket Forum "+jn,undg+dh+ba,demo));
+}
+function genRingkas(){
+  const demo=S.program.some(p=>p.demo)||S.pegawai.some(p=>p.demo),rows=f3(),tet=S.program.filter(p=>p.statusTetap==="Ditetapkan"),th=num(conf().tahunAwal);
+  const idpOk=S.idp.filter(i=>i.keputusan==="Disetujui"),jr=idpOk.reduce((a,i)=>a+num(i.jp),0),jl=idpOk.reduce((a,i)=>a+num(i.realJp),0);
+  const ev=S.program.map(f7).filter(Boolean),f8a=S.f8.map(f8avg).filter(Boolean),f9a=S.f9.map(f9avg).filter(Boolean),av=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2):"–";
+  const T=(h,r)=>`<table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join("")}</tr>${r.map(x=>`<tr>${x.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>`;
+  const body=`<h1>RINGKASAN HCDP INSTANSI KABUPATEN DAIRI</h1><p class="c">Dihasilkan dari SIM Kompetensi Dairi · ${esc(new Date().toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}))}</p>
+  <h2>1. Data dasar</h2><p>${S.opd.length} OPD, ${fmtN(S.pegawai.length)} pegawai (${S.pegawai.filter(p=>p.status==="PNS").length} PNS, ${S.pegawai.filter(p=>p.status==="PPPK").length} PPPK), ${S.profil.length} profil kebutuhan.</p>
+  <h2>2. Kebutuhan kompetensi</h2>${T(["Kebutuhan","Jenis","OPD pengusul","Pegawai","Skor","Prioritas"],rows.map(r=>[r.kebutuhan,r.jenis,r.jOpd,r.n,r.avg.toFixed(1),r.final||r.saran]))}
+  <h2>3. Program dan anggaran (ditetapkan)</h2>${T(["Program","Level","Metode"].concat([0,1,2,3,4].map(i=>String(th+i))).concat(["Anggaran (Rp)"]),tet.map(p=>[p.kebutuhan,p.level,p.metode].concat([1,2,3,4,5].map(i=>num(p["p"+i]))).concat([fmtN(progAng(p))])))}
+  <p>Total: ${fmtN(tet.reduce((a,p)=>a+progTotPeserta(p),0))} peserta, ${rp(tet.reduce((a,p)=>a+progAng(p),0))}.</p>
+  <h2>4. IDP</h2><p>${idpOk.length} rencana disetujui dari ${S.idp.length}; realisasi ${jr?Math.round(jl/jr*100)+"%":"–"} (${fmtN(jl)} dari ${fmtN(jr)} JP).</p>
+  <h2>5. Evaluasi</h2><p>F7: ${ev.filter(e=>e.st==="Sesuai").length} sesuai, ${ev.filter(e=>e.st==="Sebagian").length} sebagian, ${ev.filter(e=>e.st==="Tidak sesuai").length} tidak sesuai dari ${ev.length} program dinilai. Rata-rata F8 ${av(f8a)}; F9 ${av(f9a)}.</p>
+  <p class="small">Aturan skala, ambang kategori, prioritas, dan status F7 adalah usulan Tim, bukan ketentuan LAN.</p>`;
+  saveHtml("ringkasan-hcdp.html",docHtml("Ringkasan HCDP",body,demo));
+}
+VIEWS.pengguna=()=>{
+  const c=conf();
+  return head("Pengguna dan pengaturan")+
+  `<div class="note">Peran mengatur tombol dan data yang tampil, tetapi ini prototipe: pembatasan dilakukan di tampilan, bukan di server. Jangan memasukkan data rahasia. Pemilik dan penyunting halaman otomatis menjadi Admin.</div>
+  <div class="panel"><h3>Tambah pengguna</h3><div class="row"><input id="us" placeholder="Cari nama rekan" style="flex:1;min-width:200px"></div><div id="ures" class="row" style="margin-top:8px"></div></div>
+  <div class="panel"><h3>Daftar peran</h3><div id="ulist"></div></div>
+  <div class="panel"><h3>Pengaturan</h3><div class="f"><label>Tahun awal HCDP<input id="cf_t" type="number" value="${esc(c.tahunAwal)}"></label><label>Batas pengisian data OPD<input id="cf_b" value="${esc(c.batas)}"></label><label class="w">Kontak Tim Pengembangan Kompetensi<input id="cf_k" value="${esc(c.kontak)}"></label></div><div class="row" style="margin-top:10px"><button class="btn" data-act="saveconf">Simpan pengaturan</button></div></div>`;
+};
+async function afterPengguna(){
+  if(view!=="pengguna")return;
+  const l=$("#ulist");if(!l)return;
+  const ids=S.akun.map(a=>a.id);let ps={};
+  try{ps=userCap?await userCap.profiles(ids):{}}catch(e){}
+  if(view!=="pengguna"||!$("#ulist"))return;
+  $("#ulist").innerHTML=tbl(["Nama","Peran","OPD","NIP",""],S.akun.map(a=>{const p=ps[a.id];return [esc((p&&p.name)||"Pengguna"),esc(ROLES[a.role]||a.role),esc(a.opd),esc(a.nip),`<span class="row"><button class="btn alt sm" data-act="edit" data-c="akun" data-id="${esc(a.id)}">Ubah</button><button class="btn warn sm" data-act="del" data-c="akun" data-id="${esc(a.id)}" data-l="Cabut peran pengguna ini">Cabut</button></span>`]}),"Belum ada pengguna dengan peran.");
+}
+
+/* ---------- render ---------- */
+let rq=0;
+function render(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;draw()})}
+function draw(){
+  const r=role();
+  $("#nav").innerHTML=NAV.filter(n=>navOk(n[0])).map(n=>`<button data-nav="${n[0]}" ${n[0]===view?'aria-current="page"':""}>${n[1]}</button>`).join("");
+  $("#who").innerHTML=`<b>${esc(ME.name||"Pengguna")}</b><br>${esc(ROLES[r]||r)}${myOpd()?" · "+esc(myOpd()):""}`;
+  if(!navOk(view))view="dasbor";
+  const ae=document.activeElement,keep=ae&&ae.id&&["pq","po","il","us","tg_l"].includes(ae.id)?{id:ae.id,s:ae.selectionStart}:null;
+  $("#view").innerHTML=ready?VIEWS[view]():'<div class="empty">Memuat data…</div>';
+  if(keep){const e=$("#"+keep.id);if(e){e.focus();try{e.setSelectionRange(keep.s,keep.s)}catch(x){}}}
+  afterPengguna();
+}
+
+
+/* ---------- impor pegawai dari xlsx ---------- */
+const HDR={nama:["nama","nama pegawai","nama lengkap"],nip:["nip","nip / nippppk","nip/nippppk","nippppk","nip pns","nip/nipppk","nip / nipppk","nipppk"],opd:["opd","unit kerja","perangkat daerah","skpd"],status:["status","status asn","status kepegawaian"],jabatan:["jabatan"],pendidikan:["pendidikan","pendidikan terakhir"],jp:["jp tahun ini","jp","jp yang sudah diikuti tahun ini","jp yang sudah diikuti"]};
+const normH=v=>String(v==null?"":v).toLowerCase().replace(/[*]/g," ").replace(/\s+/g," ").trim();
+let IMP=null;
+function needXlsx(){if(!window.XLSX){toast("Pustaka Excel belum termuat. Periksa koneksi lalu muat ulang halaman.");return true}return false}
+function dlBlob(name,blob){if(!dl){toast("Unduhan tidak tersedia");return}dl.save({filename:name,data:blob}).catch(e=>{if(e&&e.code!=="declined")toast("Unduhan tidak tersedia")})}
+function tplDownload(){
+  if(needXlsx())return;
+  const X=window.XLSX,wb=X.utils.book_new();
+  const ws=X.utils.aoa_to_sheet([["Nama","NIP","OPD","Status","Jabatan","Pendidikan","JP tahun ini"]]);
+  for(let r=1;r<=3000;r++)for(let c=0;c<7;c++){const a=X.utils.encode_cell({r,c});ws[a]={t:"s",v:"",z:"@"}}
+  ws["!ref"]="A1:G3001";ws["!cols"]=[{wch:32},{wch:22},{wch:34},{wch:10},{wch:34},{wch:18},{wch:12}];
+  X.utils.book_append_sheet(wb,ws,"Data Pegawai");
+  const own=role()==="opd"?[myOpd()]:S.opd.map(o=>o.nama);
+  const w2=X.utils.aoa_to_sheet([["Daftar OPD (salin persis ke kolom OPD)"]].concat(own.map(n=>[n])));w2["!cols"]=[{wch:50}];
+  X.utils.book_append_sheet(wb,w2,"Daftar OPD");
+  const w3=X.utils.aoa_to_sheet([["Petunjuk pengisian"],["1. Isi pada lembar 'Data Pegawai', satu pegawai per baris, mulai baris 2. Jangan mengubah judul kolom."],["2. Nama dan NIP wajib. NIP 18 digit, ketik sebagai teks (kolom sudah berformat teks). Jangan pakai rumus."],["3. OPD harus sama dengan lembar 'Daftar OPD'."],["4. Status: PNS atau PPPK. Jika kosong dianggap PNS."],["5. JP tahun ini: angka jam pelajaran yang sudah diikuti tahun berjalan (boleh kosong)."],["6. NIP yang sudah ada di sistem akan diperbarui; kolom yang dikosongkan tidak menimpa data lama."],["7. Contoh: Contoh Nama | 199001012015011001 | (nama OPD) | PNS | Analis SDM | S1 | 12"]]);w3["!cols"]=[{wch:110}];
+  X.utils.book_append_sheet(wb,w3,"Petunjuk");
+  dlBlob("template-impor-pegawai.xlsx",new Blob([X.write(wb,{bookType:"xlsx",type:"array"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+}
+async function parseImport(file){
+  if(needXlsx())return;
+  let aoa;
+  try{const X=window.XLSX,wb=X.read(await file.arrayBuffer(),{type:"array"});const sn=wb.SheetNames.find(n=>normH(n)==="data pegawai")||wb.SheetNames[0];aoa=X.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:false,defval:""})}
+  catch(e){console.warn(e);toast("File tidak dapat dibaca. Gunakan file .xlsx dari template.");return}
+  let hi=-1,map={};
+  for(let i=0;i<Math.min(aoa.length,10);i++){const m={};aoa[i].forEach((h,j)=>{const n=normH(h);for(const k in HDR)if(m[k]==null&&HDR[k].includes(n))m[k]=j});if(m.nama!=null&&m.nip!=null){hi=i;map=m;break}}
+  if(hi<0){toast("Judul kolom Nama dan NIP tidak ditemukan. Gunakan template.");return}
+  const r=role(),own=myOpd(),opdMap={};S.opd.forEach(o=>opdMap[normH(o.nama)]=o.nama);
+  const byNip={};S.pegawai.forEach(p=>byNip[String(p.nip).trim()]=p);
+  const seen={},rows=[],errs=[],warns=[],newOpd=new Set();let nBaru=0,nUpd=0,total=0;
+  const g=(row,k)=>map[k]==null?"":String(row[map[k]]==null?"":row[map[k]]).trim();
+  for(let i=hi+1;i<aoa.length;i++){
+    const row=aoa[i];if(!row.some(c=>String(c).trim()!==""))continue;
+    if(++total>3000){errs.push("Maksimum 3.000 baris per impor; baris selebihnya diabaikan.");break}
+    const ln=i+1,nama=g(row,"nama");let nip=g(row,"nip").replace(/[\s']/g,"");
+    if(!nama){errs.push("Baris "+ln+": nama kosong");continue}
+    if(!nip){errs.push("Baris "+ln+": NIP kosong");continue}
+    if(/e\+/i.test(nip)||/^\d+[.,]\d+$/.test(nip)){errs.push("Baris "+ln+": NIP terbaca sebagai angka ("+nip+"). Format kolom NIP sebagai teks.");continue}
+    if(seen[nip]){errs.push("Baris "+ln+": NIP "+nip+" ganda dengan baris "+seen[nip]);continue}
+    seen[nip]=ln;
+    if(!/^\d{18}$/.test(nip))warns.push("Baris "+ln+": NIP bukan 18 digit");
+    let opd=g(row,"opd");
+    if(r==="opd"){if(!opd)opd=own;else if(normH(opd)!==normH(own)){errs.push("Baris "+ln+": OPD '"+opd+"' bukan OPD Anda");continue}else opd=own}
+    else{if(!opd){errs.push("Baris "+ln+": OPD kosong");continue}const k=opdMap[normH(opd)];if(k)opd=k;else newOpd.add(opd)}
+    let st=g(row,"status").toUpperCase().replace(/\s/g,"");
+    if(!st)st="PNS";else if(st==="CPNS")st="PNS";else if(/^(PPPK|P3K|PPPK\/P3K|NIPPPK)$/.test(st))st="PPPK";
+    if(st!=="PNS"&&st!=="PPPK"){errs.push("Baris "+ln+": status '"+g(row,"status")+"' tidak dikenal (PNS/PPPK)");continue}
+    const jpS=g(row,"jp").replace(",",".");let jp="";
+    if(jpS!==""){jp=parseFloat(jpS);if(isNaN(jp)||jp<0){errs.push("Baris "+ln+": JP tidak valid ('"+jpS+"')");continue}}
+    const ex=byNip[nip];
+    if(ex&&r==="opd"&&ex.opd!==own){errs.push("Baris "+ln+": NIP "+nip+" terdaftar di OPD lain");continue}
+    const o={nama,nip,opd,status:st};const jab=g(row,"jabatan"),pen=g(row,"pendidikan");
+    if(jab)o.jabatan=jab;if(pen)o.pendidikan=pen;if(jp!=="")o.jpLalu=jp;
+    if(ex){nUpd++;rows.push({id:ex.id,o})}else{nBaru++;rows.push({id:null,o})}
+  }
+  IMP={rows,errs,warns,newOpd:[...newOpd],nBaru,nUpd,mk:true};
+  showImport();
+}
+function showImport(){
+  const I=IMP,m=$("#modal"),adm=role()==="admin";
+  const lst=(t,a)=>a.length?`<p class="small"><b>${t} (${a.length})</b></p><ul class="small" style="margin:4px 0 10px 18px;max-height:130px;overflow:auto">${a.slice(0,15).map(x=>`<li>${esc(x)}</li>`).join("")}${a.length>15?`<li>… dan ${a.length-15} lainnya</li>`:""}</ul>`:"";
+  const blocked=I.newOpd.length&&!adm;
+  m.innerHTML=`<div class="dlg"><h3>Pratinjau impor pegawai</h3>
+  <p>${fmtN(I.nBaru)} pegawai baru · ${fmtN(I.nUpd)} diperbarui · ${fmtN(I.errs.length)} baris ditolak.</p>
+  ${I.newOpd.length&&adm?`<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0"><input type="checkbox" id="impo" ${I.mk?"checked":""}><span>Tambahkan ${I.newOpd.length} OPD yang belum terdaftar: ${esc(I.newOpd.slice(0,6).join("; "))}${I.newOpd.length>6?"…":""}</span></label>`:""}
+  ${lst("Baris ditolak (tidak diimpor)",I.errs)}${lst("Peringatan",I.warns)}
+  <div class="acts"><button class="btn alt" data-x="close">Batal</button><button class="btn" data-act="impgo" ${(I.rows.length&&!blocked)?"":"disabled"}>Impor ${fmtN(I.rows.length)} baris</button></div></div>`;
+  m.classList.add("on");
+}
+async function runImport(){
+  const I=IMP;if(!I||!db)return;
+  const cb=$("#impo"),mk=cb?cb.checked:false;
+  let rows=I.rows;
+  if(I.newOpd.length&&!mk){const ok=new Set(S.opd.map(o=>o.nama));rows=rows.filter(r=>ok.has(r.o.opd));}
+  const m=$("#modal");m.innerHTML='<div class="dlg"><h3>Mengimpor…</h3><p id="impp">0%</p></div>';
+  let done=0,fl=0;
+  const tick=()=>{const e=$("#impp");if(e)e.textContent=Math.round(done/Math.max(1,rows.length)*100)+"%"};
+  try{
+    if(mk)for(const n of I.newOpd){await db.collection("opd").add({nama:n})}
+    for(let i=0;i<rows.length;i+=20){
+      await Promise.all(rows.slice(i,i+20).map(async r=>{try{if(r.id)await db.doc("pegawai/"+r.id).update(r.o);else await db.collection("pegawai").add(r.o)}catch(e){fl++;if(e&&e.code==="quota_exceeded")fl+=0.001}done++}));
+      tick();
+    }
+  }catch(e){fail(e)}
+  IMP=null;close();
+  toast(fl?Math.floor(fl)+" baris gagal tersimpan (kemungkinan kapasitas penuh). Sisanya berhasil.":rows.length+" baris pegawai diimpor.");
+}
+
+/* ---------- aksi ---------- */
+document.addEventListener("click",async e=>{
+  const x=e.target.closest("[data-x]");if(x){close();return}
+  const n=e.target.closest("[data-nav]");if(n){view=n.dataset.nav;draw();window.scrollTo(0,0);return}
+  const b=e.target.closest("[data-act]");if(!b||b.disabled)return;
+  const a=b.dataset.act,c=b.dataset.c,id=b.dataset.id;
+  if(a==="add"){const T={tim:"Tambah anggota tim",tugas:"Tambah tahapan",forum:"Tambah forum",dok:"Tambah dokumen",klar:"Tambah klarifikasi",opd:"Tambah OPD",pegawai:"Tambah pegawai",profil:"Tambah profil kebutuhan",program:"Tambah program",idp:"Tambah rencana IDP",f8:"Penilaian desain",f9:"Evaluasi dampak"};
+    const pre=(c==="pegawai"||c==="klar")&&role()==="opd"?{opd:myOpd()}:c==="idp"&&role()==="asn"?{pegawaiId:(S.pegawai.find(p=>p.nip===myNip())||{}).id,keputusan:"Belum"}:c==="idp"?{keputusan:"Belum"}:c==="program"?{statusCLO:"Belum diperiksa",statusTetap:"Belum"}:{};
+    openForm(c,null,T[c],null,pre)}
+  else if(a==="edit"){openForm(c,id,"Ubah data")}
+  else if(a==="del"){askDel(c,id,b.dataset.l||"Data ini akan dihapus permanen.")}
+  else if(a==="kt"){flt.kt=b.dataset.v;draw()}
+  else if(a==="et"){evalTab=b.dataset.v;draw()}
+  else if(a==="f7"){openForm("program",id,"Evaluasi kesesuaian rencana","f7")}
+  else if(a==="prio"){const k=b.dataset.k,cur=by("kebprio",slug(k))||{};const m=$("#modal");
+    m.innerHTML=`<form class="dlg" id="pf"><h3>Prioritas final</h3><p>${esc(k)}</p><div class="f"><label>Prioritas<select id="pf1">${["","Tinggi","Sedang","Rendah"].map(v=>`<option ${v===(cur.final||"")?"selected":""}>${v}</option>`).join("")}</select></label><label>Level penyelesaian<select id="pf2">${[""].concat(LEVELS).map(v=>`<option ${v===(cur.level||"")?"selected":""}>${v}</option>`).join("")}</select></label></div><div class="acts"><button type="button" class="btn alt" data-x="close">Batal</button><button class="btn">Simpan</button></div></form>`;m.classList.add("on");
+    $("#pf").onsubmit=async ev=>{ev.preventDefault();await W.set("kebprio",slug(k),{kebutuhan:k,final:$("#pf1").value,level:$("#pf2").value});close();toast("Tersimpan")}}
+  else if(a==="gen"){const top=f3().filter(r=>(r.final||r.saran)==="Tinggi"&&!S.program.some(p=>p.kebutuhan===r.kebutuhan));
+    for(const r of top)await W.add("program",{kebutuhan:r.kebutuhan,jenis:r.jenis,level:r.level||"Operasional",metode:r.aspek==="Pengetahuan"?"Formal":"Pengalaman",sasaran:r.n+" pegawai dari "+r.jOpd+" OPD",statusCLO:"Belum diperiksa",statusTetap:"Belum"});
+    toast(top.length+" program dibuat. Lengkapi peserta dan biaya.")}
+  else if(a==="saveconf"){await W.set("conf","main",{...(()=>{const cc={...conf()};delete cc.id;return cc})(),tahunAwal:num($("#cf_t").value)||2027,batas:$("#cf_b").value.trim(),kontak:$("#cf_k").value.trim()});toast("Pengaturan tersimpan")}
+  else if(a==="std"){const Lx=c==="tugas"?TUGAS_STD:DOK_STD;for(const x of Lx)await W.add(c,x);toast("Daftar standar dibuat")}
+  else if(a==="savetg"){const cc={...conf()};delete cc.id;await W.set("conf","main",{...cc,targetSK:$("#tg_t").value,libur:$("#tg_l").value.trim()});toast("Jadwal dihitung ulang")}
+  else if(a==="paket"){const f=by("forum",id);if(f)genPaket(f)}
+  else if(a==="ringkas"){genRingkas()}
+  else if(a==="impick"){$("#impf").value="";$("#impf").click()}
+  else if(a==="tpl"){tplDownload()}
+  else if(a==="impgo"){runImport()}
+  else if(a==="clrdemo"){for(const c2 of COLS){for(const d of S[c2].filter(d=>d.demo))await W.del(c2,d.id)}toast("Data contoh dihapus")}
+  else if(a==="addus"){await W.set("akun",id,{role:"asn",opd:"",nip:""});toast("Pengguna ditambahkan; atur perannya.");$("#ures").innerHTML=""}
+  else if(a==="csv"){
+    if(c==="opd")csv("data-opd.csv",["OPD","Identitas","F1","F2","Data pegawai","Pegawai","Catatan"],S.opd.map(o=>[o.nama,o.c1?"Ya":"Belum",o.c2?"Ya":"Belum",o.c3?"Ya":"Belum",o.c4?"Ya":"Belum",S.pegawai.filter(p=>p.opd===o.nama).length,o.catatan||""]));
+    if(c==="pegawai")csv("pegawai.csv",["Nama","NIP","OPD","Status","Jabatan","Pendidikan","JP tahun ini"],S.pegawai.filter(p=>role()!=="opd"||p.opd===myOpd()).map(p=>[p.nama,p.nip,p.opd,p.status,p.jabatan,p.pendidikan,p.jpLalu]));
+    if(c==="tugas")csv("jadwal-kerja-mundur.csv",["No","Tahapan","PIC","Durasi (hari kerja)","Mulai","Selesai","Status","Keluaran"],jadwal().rows.map(r=>[r.urut,r.nama,r.pic,r.durasi,r.mul?iso(r.mul):"",r.sel?iso(r.sel):"",r.status,r.keluaran]));
+    if(c==="rekap")csv("rekap-evaluasi.csv",["Program","Status F7","% peserta","% JP","% anggaran","Rekomendasi"],S.program.filter(p=>p.statusTetap==="Ditetapkan"||f7(p)).map(p=>{const e=f7(p);return [p.kebutuhan,e?e.st:"",e?Math.round(e.a*100):"",e?Math.round(e.b*100):"",e?Math.round(e.c*100):"",p.rek||""]}));
+    if(c==="f3")csv("kesenjangan-f3.csv",["Kebutuhan","Jenis","Aspek","OPD pengusul","Pegawai","Skor rata-rata","Kategori","Metode","Saran prioritas","Prioritas final","Level"],f3().map(r=>[r.kebutuhan,r.jenis,r.aspek,r.jOpd,r.n,r.avg,r.kat,r.metode,r.saran,r.final,r.level]));
+    if(c==="program")csv("program-hcdp.csv",["Program","Level","Metode","P1","P2","P3","P4","P5","Biaya/peserta","Total anggaran","Verifikasi CLO","Penetapan"],S.program.map(p=>[p.kebutuhan,p.level,p.metode,p.p1,p.p2,p.p3,p.p4,p.p5,p.biaya,progAng(p),p.statusCLO,p.statusTetap]));
+    if(c==="idp")csv("idp.csv",["Nama","NIP","OPD","Kompetensi","Bentuk","JP","Triwulan","Level","Verifikasi","Realisasi JP","Status"],S.idp.filter(i=>role()!=="opd"||i.opd===myOpd()).map(i=>[i.nama,i.nip,i.opd,i.kompetensi,i.bentuk,i.jp,i.triwulan,i.level,i.keputusan,i.realJp,i.statusReal]));
+  }
+});
+document.addEventListener("input",async e=>{
+  const t=e.target;
+  if(t.id==="pq"){flt.pq=t.value;draw()}
+  else if(t.id==="us"&&userCap){const q=t.value.trim();if(!q){$("#ures").innerHTML="";return}
+    try{const hits=await userCap.search(q);$("#ures").innerHTML=hits.length?hits.map(h=>`<span class="pill">${esc(h.name||"Pengguna")}</span><button class="btn alt sm" data-act="addus" data-id="${esc(h.id)}">Tambahkan</button>`).join(" "):'<span class="small">Tidak ada hasil.</span>'}catch(x){}}
+});
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.id==="impf"){if(t.files&&t.files[0])parseImport(t.files[0])}
+  else if(t.id==="po"){flt.po=t.value;draw()}else if(t.id==="il"){flt.il=t.value;draw()}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+$("#modal").addEventListener("click",e=>{if(e.target.id==="modal")close()});
+
+/* ---------- mulai ---------- */
+draw();
+(async()=>{
+  try{
+    const [d,u,dn]=await Promise.all([window.claude.use("db"),window.claude.use("user"),window.claude.use("downloads")]);
+    db=d;userCap=u;dl=dn;
+    if(u){try{const m=await u.me();ME={id:m.id||"",name:m.name||"",canEdit:!!m.canEdit,isOwner:!!m.isOwner}}catch(x){}}
+  }catch(x){}
+  if(!db){$("#view").innerHTML='<div class="empty">Database tidak tersedia pada tampilan ini. Buka halaman ini dari akun organisasi di claude.ai.</div>';return}
+  let n=0;
+  COLS.forEach(c=>{db.collection(c).onSnapshot(sn=>{S[c]=sn.docs.map(x=>({id:x.id,...x.data()}));if(!loaded[c]){loaded[c]=1;if(++n===COLS.length)ready=true}render()},err=>{console.warn(c,err);if(!loaded[c]){loaded[c]=1;if(++n===COLS.length)ready=true}render()})});
+})();
+})();
+</script>
