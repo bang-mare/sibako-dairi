@@ -12,7 +12,8 @@
     "lint": "tsc --noEmit",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:verify": "tsx scripts/migrate.ts --verify",
-    "test": "tsx scripts/test_db_and_rbac.ts"
+    "db:verify-schema": "tsx scripts/verify_schema_equivalence.ts",
+    "test": "tsx scripts/test_calculations.ts && tsx scripts/test_db_and_rbac.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

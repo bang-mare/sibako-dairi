@@ -1,10 +1,10 @@
 -- ============================================================================
 -- SIBAKO DAIRI — Skema Lengkap Basis Data PostgreSQL (Minimal PostgreSQL 14)
--- Deskripsi : Gabungan lengkap seluruh migrasi terkini (0001 s.d. 0005).
+-- Deskripsi : Gabungan lengkap seluruh migrasi terkini (0001 s.d. 0006).
 --             Dapat dijalankan satu kali pada basis data kosong (Supabase maupun
 --             server PostgreSQL 14+ mandiri di Diskominfo).
 -- Catatan   : Standar PostgreSQL murni tanpa fungsi khusus Supabase.
--- Tanggal   : 2026-11-28
+-- Tanggal   : 2026-11-30
 -- ============================================================================
 
 -- Tabel pencatat riwayat migrasi (idempoten)
@@ -368,7 +368,7 @@ CREATE TABLE IF NOT EXISTS attachments (
   target_id     TEXT NOT NULL,
   file_name     TEXT NOT NULL,
   mime_type     TEXT NOT NULL DEFAULT '',
-  size_bytes    INTEGER NOT NULL DEFAULT 0 CHECK (size_bytes >= 0 AND size_bytes <= 1048576),
+  size_bytes    INTEGER NOT NULL CONSTRAINT attachments_size_bytes_1mb_check CHECK (size_bytes >= 0 AND size_bytes <= 1048576),
   storage_key   TEXT NOT NULL DEFAULT '',
   tautan_bukti  TEXT NOT NULL DEFAULT '',
   keterangan    TEXT NOT NULL DEFAULT '',
@@ -450,7 +450,7 @@ END;
 $$;
 
 -- ----------------------------------------------------------------------------
--- 0004: Penyimpanan status aplikasi & lampiran (hosting serverless)
+-- 0006: Penyimpanan status aplikasi & lampiran (hosting serverless)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS app_state (
   id         TEXT PRIMARY KEY,

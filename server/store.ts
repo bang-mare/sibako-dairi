@@ -182,12 +182,12 @@ function ensureSchema(): Promise<void> {
       if (res.rows[0]?.app_state_ok && res.rows[0]?.app_blobs_ok) return;
       const client = await pool.connect();
       try {
-        await client.query('BEGIN');
-        await client.query('SELECT pg_advisory_xact_lock(727001)');
+        await client.query(loadQuerySql('tx_begin.sql'));
+        await client.query(loadQuerySql('app_state_advisory_lock.sql'));
         await client.query(loadQuerySql('app_state_ensure_schema.sql'));
-        await client.query('COMMIT');
+        await client.query(loadQuerySql('tx_commit.sql'));
       } catch (err) {
-        await client.query('ROLLBACK').catch(() => undefined);
+        await client.query(loadQuerySql('tx_rollback.sql')).catch(() => undefined);
         throw err;
       } finally {
         client.release();
@@ -226,14 +226,14 @@ async function commitContext(c: RequestContext): Promise<void> {
           await c.client.query(loadQuerySql('app_blob_delete.sql'), [id]);
         }
       }
-      await c.client.query('COMMIT');
+      await c.client.query(loadQuerySql('tx_commit.sql'));
     } else if (c.pending !== null) {
       // Permintaan baca yang hanya melakukan perawatan (mis. membersihkan sesi kedaluwarsa):
       // simpan hanya bila belum ada penulis lain yang mengubah baris.
       await getPgPool().query(loadQuerySql('app_state_update_if_version.sql'), [STATE_ID, c.pending, c.version]);
     }
   } catch (err) {
-    if (c.client) await c.client.query('ROLLBACK').catch(() => undefined);
+    if (c.client) await c.client.query(loadQuerySql('tx_rollback.sql')).catch(() => undefined);
     throw err;
   } finally {
     if (c.client) {
@@ -248,7 +248,7 @@ async function abortContext(c: RequestContext): Promise<void> {
   const client = c.client;
   c.client = null;
   try {
-    await client.query('ROLLBACK');
+    await client.query(loadQuerySql('tx_rollback.sql'));
   } catch {
     // koneksi mungkin sudah putus
   } finally {
@@ -268,8 +268,8 @@ async function openPgContext(req: Request, res: Response, next: NextFunction): P
 
     if (isWrite) {
       client = await pool.connect();
-      await client.query('BEGIN');
-      await client.query("SET LOCAL lock_timeout = '15s'");
+      await client.query(loadQuerySql('tx_begin.sql'));
+      await client.query(loadQuerySql('app_state_set_lock_timeout.sql'));
       row = (await client.query(loadQuerySql('app_state_select_lock.sql'), [STATE_ID])).rows[0];
     } else {
       row = (await pool.query(loadQuerySql('app_state_select.sql'), [STATE_ID])).rows[0];
@@ -329,7 +329,7 @@ async function openPgContext(req: Request, res: Response, next: NextFunction): P
     als.run(ctx, () => next());
   } catch (err) {
     if (client) {
-      await client.query('ROLLBACK').catch(() => undefined);
+      await client.query(loadQuerySql('tx_rollback.sql')).catch(() => undefined);
       client.release();
     }
     next(new DatabaseUnavailableError(err));

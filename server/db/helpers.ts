@@ -125,7 +125,7 @@ export function buildF3SummaryFromGroups(
   const ord: Record<PrioritasLevel, number> = { Tinggi: 0, Sedang: 1, Rendah: 2 };
   rows.sort(
     (a, b) =>
-      ord[a.saran] - ord[b.saran] ||
+      ord[a.final || a.saran] - ord[b.final || b.saran] ||
       b.avg - a.avg ||
       a.kebutuhan.localeCompare(b.kebutuhan)
   );

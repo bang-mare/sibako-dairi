@@ -1,5 +1,5 @@
 -- ============================================================================
--- Pembatalan Migrasi 0004: Hapus app_state & app_blobs
+-- Pembatalan Migrasi 0006: Hapus app_state & app_blobs
 -- PERINGATAN: seluruh data aplikasi dan lampiran yang tersimpan di sini hilang.
 -- ============================================================================
 

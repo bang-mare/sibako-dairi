@@ -53,7 +53,7 @@ export async function withPgSession<T>(
 ): Promise<T> {
   const client = await getPgPool().connect();
   try {
-    await client.query('BEGIN');
+    await client.query(loadQuerySql('tx_begin.sql'));
     await client.query(loadQuerySql('session_set_context.sql'), [
       akun?.id || '',
       akun?.role || 'belum',
@@ -61,10 +61,10 @@ export async function withPgSession<T>(
       akun?.nip || '',
     ]);
     const result = await fn(client);
-    await client.query('COMMIT');
+    await client.query(loadQuerySql('tx_commit.sql'));
     return result;
   } catch (err) {
-    await client.query('ROLLBACK');
+    await client.query(loadQuerySql('tx_rollback.sql'));
     throw err;
   } finally {
     client.release();

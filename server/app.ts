@@ -49,9 +49,9 @@ import {
 } from '../src/utils/calculations.js';
 
 const PORT =
-  process.env.NODE_ENV === 'production'
-    ? Number(process.env.PORT) || 3000
-    : Number(process.env.DEFAULT_APP_PORT) || 3000;
+  Number(process.env.DEFAULT_APP_PORT) ||
+  Number(process.env.PORT) ||
+  3000;
 const SESSION_SECRET = (process.env.SESSION_SECRET || '').trim();
 
 /**

@@ -12,6 +12,7 @@ import {
   clampNum,
   createDbRepository,
   makeId,
+  resolveDbDriver,
   safeStr,
   systemAuthCtx,
   type DbRepository,
@@ -44,11 +45,13 @@ import {
 } from './src/utils/calculations.js';
 
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
-const PORT = IS_PRODUCTION
-  ? Number(process.env.PORT) || 3000
-  : Number(process.env.DEFAULT_APP_PORT) || 3000;
+const HAS_PERSISTENT_DB = resolveDbDriver() !== 'memory';
+const PORT =
+  Number(process.env.DEFAULT_APP_PORT) ||
+  Number(process.env.PORT) ||
+  3000;
 const RAW_SESSION_SECRET = (process.env.SESSION_SECRET || '').trim();
-if (!RAW_SESSION_SECRET && IS_PRODUCTION) {
+if (!RAW_SESSION_SECRET && IS_PRODUCTION && HAS_PERSISTENT_DB) {
   console.error(
     '[GALAT KONFIGURASI] Variabel lingkungan SESSION_SECRET wajib diisi dan tidak boleh kosong. ' +
       'Tetapkan SESSION_SECRET (minimal 32 karakter acak) di berkas .env atau Secrets lingkungan sebelum menjalankan server.'
@@ -57,7 +60,7 @@ if (!RAW_SESSION_SECRET && IS_PRODUCTION) {
 }
 if (!RAW_SESSION_SECRET) {
   console.warn(
-    '[PERINGATAN KONFIGURASI] SESSION_SECRET belum diisi pada mode pengembangan. ' +
+    '[PERINGATAN KONFIGURASI] SESSION_SECRET belum diisi. ' +
       'Menggunakan kunci acak sementara per proses; wajibkan pengisian SESSION_SECRET di .env untuk produksi.'
   );
 }
@@ -318,6 +321,10 @@ export async function createApp(options?: {
 
   const allowedCorsOrigins = buildAllowedCorsOrigins(effectivePort);
 
+  const distDir = path.resolve(process.cwd(), 'dist');
+  const distIndex = path.resolve(distDir, 'index.html');
+  const useVite = options?.withVite ?? (process.env.NODE_ENV !== 'production' || !fs.existsSync(distIndex));
+
   app.use(
     helmet({
       crossOriginEmbedderPolicy: false,
@@ -325,10 +332,9 @@ export async function createApp(options?: {
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc:
-            process.env.NODE_ENV !== 'production'
-              ? ["'self'", "'unsafe-inline'", "'unsafe-eval'"]
-              : ["'self'"],
+          scriptSrc: useVite
+            ? ["'self'", "'unsafe-inline'", "'unsafe-eval'"]
+            : ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
           fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
           imgSrc: ["'self'", 'data:', 'blob:'],
@@ -2104,7 +2110,6 @@ export async function createApp(options?: {
     res.status(500).json({ error: 'Terjadi kesalahan internal pada server.' });
   });
 
-  const useVite = options?.withVite ?? (process.env.NODE_ENV !== 'production');
   if (useVite) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -2112,10 +2117,9 @@ export async function createApp(options?: {
     });
     app.use(vite.middlewares);
   } else if (options?.withVite === undefined) {
-    const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(distDir, 'index.html'));
+      res.sendFile(distIndex);
     });
   }
 

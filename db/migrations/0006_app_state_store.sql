@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migrasi 0004: Penyimpanan Status Aplikasi & Lampiran (untuk hosting serverless)
+-- Migrasi 0006: Penyimpanan Status Aplikasi & Lampiran (untuk hosting serverless)
 -- Tujuan    : Backend Express kini berjalan sebagai Vercel Function, sehingga
 --             data tidak boleh lagi disimpan pada berkas JSON/folder lokal.
 --             - app_state : satu baris dokumen JSONB (id = 'main') berisi seluruh
@@ -11,7 +11,7 @@
 --             (DATABASE_URL, peran pemilik tabel) yang dapat membaca/menulis.
 -- Catatan   : Skrip ini idempoten dan identik dengan db/queries/app_state_ensure_schema.sql
 --             (aplikasi akan membuatnya otomatis bila belum ada).
--- Pembatalan: Jalankan db/migrations/0004_app_state_store.down.sql
+-- Pembatalan: Jalankan db/migrations/0006_app_state_store.down.sql
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS app_state (

@@ -72,7 +72,7 @@ async function runMigrations(pool: Pool): Promise<void> {
       }
 
       console.log(`[terapkan] ${file.filename} ...`);
-      await client.query('BEGIN');
+      await client.query(loadQuerySql('tx_begin.sql'));
       try {
         await client.query(sql);
         await client.query(loadQuerySql('migrations_insert_applied.sql'), [
@@ -80,10 +80,10 @@ async function runMigrations(pool: Pool): Promise<void> {
           file.filename,
           checksum,
         ]);
-        await client.query('COMMIT');
+        await client.query(loadQuerySql('tx_commit.sql'));
         console.log(`[sukses] ${file.filename}`);
       } catch (err) {
-        await client.query('ROLLBACK');
+        await client.query(loadQuerySql('tx_rollback.sql'));
         throw err;
       }
     }
@@ -103,14 +103,14 @@ async function rollbackMigration(pool: Pool, targetVersion: string): Promise<voi
   const client = await pool.connect();
   try {
     await client.query(loadQuerySql('migrations_ensure_table.sql'));
-    await client.query('BEGIN');
+    await client.query(loadQuerySql('tx_begin.sql'));
     try {
       await client.query(downSql);
       await client.query(loadQuerySql('migrations_delete_applied.sql'), [targetVersion]);
-      await client.query('COMMIT');
+      await client.query(loadQuerySql('tx_commit.sql'));
       console.log(`[rollback sukses] ${downFile}`);
     } catch (err) {
-      await client.query('ROLLBACK');
+      await client.query(loadQuerySql('tx_rollback.sql'));
       throw err;
     }
   } finally {
@@ -123,10 +123,10 @@ async function runDbScript(pool: Pool, relativePath: string): Promise<void> {
   const client = await pool.connect();
   try {
     console.log(`[jalankan] db/${relativePath} ...`);
-    await client.query('BEGIN');
+    await client.query(loadQuerySql('tx_begin.sql'));
     try {
       const result = await client.query(sql);
-      await client.query('COMMIT');
+      await client.query(loadQuerySql('tx_commit.sql'));
       if (Array.isArray(result)) {
         for (const r of result) {
           if (r.rows?.length) console.table(r.rows);
@@ -136,7 +136,7 @@ async function runDbScript(pool: Pool, relativePath: string): Promise<void> {
       }
       console.log(`[selesai] db/${relativePath}`);
     } catch (err) {
-      await client.query('ROLLBACK');
+      await client.query(loadQuerySql('tx_rollback.sql'));
       throw err;
     }
   } finally {
