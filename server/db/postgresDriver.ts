@@ -190,6 +190,9 @@ export class PostgresDbRepository implements DbRepository {
         ? { rejectUnauthorized: false }
         : undefined;
     this.pool = new Pool({ connectionString: cleanUrl, ssl });
+    this.pool.on('error', (err) => {
+      console.error('[PG POOL ERROR]', err?.message || err);
+    });
   }
 
   private async withSession<T>(

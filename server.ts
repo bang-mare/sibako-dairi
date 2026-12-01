@@ -4,9 +4,9 @@ import helmet from 'helmet';
 import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 import crypto from 'crypto';
 import { pathToFileURL } from 'url';
-import { createServer as createViteServer } from 'vite';
 import {
   akunToCtx,
   clampNum,
@@ -44,21 +44,40 @@ import {
   TUGAS_STANDAR,
 } from './src/utils/calculations.js';
 
+function parseCliPort(): number | null {
+  for (let i = 0; i < process.argv.length; i++) {
+    const arg = process.argv[i];
+    let raw: string | undefined;
+    if (arg === '--port' || arg === '-p') {
+      raw = process.argv[i + 1];
+    } else if (arg.startsWith('--port=')) {
+      raw = arg.slice('--port='.length);
+    }
+    if (raw) {
+      const n = Number(raw);
+      if (Number.isFinite(n) && n > 0 && n !== 8080) return n;
+    }
+  }
+  return null;
+}
+
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+const IS_HOSTED_PREVIEW = Boolean(process.env.DEFAULT_APP_PORT);
 const HAS_PERSISTENT_DB = resolveDbDriver() !== 'memory';
 const PORT =
   Number(process.env.DEFAULT_APP_PORT) ||
+  parseCliPort() ||
   Number(process.env.PORT) ||
   3000;
 const RAW_SESSION_SECRET = (process.env.SESSION_SECRET || '').trim();
-if (!RAW_SESSION_SECRET && IS_PRODUCTION && HAS_PERSISTENT_DB) {
+if (!RAW_SESSION_SECRET && IS_PRODUCTION && HAS_PERSISTENT_DB && !IS_HOSTED_PREVIEW) {
   console.error(
     '[GALAT KONFIGURASI] Variabel lingkungan SESSION_SECRET wajib diisi dan tidak boleh kosong. ' +
       'Tetapkan SESSION_SECRET (minimal 32 karakter acak) di berkas .env atau Secrets lingkungan sebelum menjalankan server.'
   );
   process.exit(1);
 }
-if (!RAW_SESSION_SECRET) {
+if (!RAW_SESSION_SECRET && HAS_PERSISTENT_DB) {
   console.warn(
     '[PERINGATAN KONFIGURASI] SESSION_SECRET belum diisi. ' +
       'Menggunakan kunci acak sementara per proses; wajibkan pengisian SESSION_SECRET di .env untuk produksi.'
@@ -120,9 +139,22 @@ function asyncHandler(fn: AsyncRouteHandler) {
   };
 }
 
-function ensureUploadsDir(): void {
-  if (!fs.existsSync(UPLOADS_DIR)) {
-    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+let activeUploadsDir = UPLOADS_DIR;
+
+function ensureUploadsDir(): string {
+  try {
+    if (!fs.existsSync(activeUploadsDir)) {
+      fs.mkdirSync(activeUploadsDir, { recursive: true });
+    }
+    fs.accessSync(activeUploadsDir, fs.constants.W_OK);
+    return activeUploadsDir;
+  } catch {
+    const fallbackDir = path.join(os.tmpdir(), 'sibako-uploads');
+    if (!fs.existsSync(fallbackDir)) {
+      fs.mkdirSync(fallbackDir, { recursive: true });
+    }
+    activeUploadsDir = fallbackDir;
+    return activeUploadsDir;
   }
 }
 
@@ -309,9 +341,34 @@ export async function createApp(options?: {
   repo?: DbRepository;
   port?: number;
   withVite?: boolean;
+  deferVite?: boolean;
 }) {
-  const repo = options?.repo || createDbRepository();
-  await repo.initialize();
+  let repo: DbRepository;
+  if (options?.repo) {
+    repo = options.repo;
+    await repo.initialize();
+  } else if (!IS_PRODUCTION || IS_HOSTED_PREVIEW) {
+    try {
+      repo = createDbRepository();
+      await Promise.race([
+        repo.initialize(),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Batas waktu inisialisasi basis data (5 detik) terlampaui.')), 5000)
+        ),
+      ]);
+    } catch (dbErr) {
+      const msg = dbErr instanceof Error ? dbErr.message : String(dbErr);
+      console.warn(
+        `[PERINGATAN DB] Inisialisasi basis data gagal pada mode pengembangan/pratinjau (${msg}). ` +
+          'Beralih ke penyimpanan memory sementara agar aplikasi tetap berjalan.'
+      );
+      repo = createDbRepository('memory');
+      await repo.initialize();
+    }
+  } else {
+    repo = createDbRepository();
+    await repo.initialize();
+  }
   ensureUploadsDir();
 
   const effectivePort = options?.port ?? PORT;
@@ -324,10 +381,14 @@ export async function createApp(options?: {
   const distDir = path.resolve(process.cwd(), 'dist');
   const distIndex = path.resolve(distDir, 'index.html');
   const useVite = options?.withVite ?? (process.env.NODE_ENV !== 'production' || !fs.existsSync(distIndex));
+  const isHostedPreview = IS_HOSTED_PREVIEW || process.env.DISABLE_CSP === 'true';
+  const relaxFrameHeaders = useVite || isHostedPreview;
 
   app.use(
     helmet({
       crossOriginEmbedderPolicy: false,
+      crossOriginOpenerPolicy: relaxFrameHeaders ? false : { policy: 'same-origin' },
+      crossOriginResourcePolicy: relaxFrameHeaders ? false : { policy: 'same-origin' },
       xFrameOptions: false,
       contentSecurityPolicy: {
         directives: {
@@ -338,10 +399,12 @@ export async function createApp(options?: {
           styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
           fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
           imgSrc: ["'self'", 'data:', 'blob:'],
-          connectSrc: ["'self'"],
+          connectSrc: useVite ? ["'self'", 'ws:', 'wss:'] : ["'self'"],
           objectSrc: ["'none'"],
           baseUri: ["'self'"],
           formAction: ["'self'"],
+          frameAncestors: relaxFrameHeaders ? null : ["'self'"],
+          upgradeInsecureRequests: relaxFrameHeaders ? null : [],
         },
       },
     })
@@ -364,9 +427,12 @@ export async function createApp(options?: {
       try {
         const parsedOrigin = new URL(originHeader);
         const reqHost = req.headers.host;
+        const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim();
+        const hostMatches =
+          (reqHost && parsedOrigin.host === reqHost) ||
+          (forwardedHost && parsedOrigin.host === forwardedHost);
         if (
-          reqHost &&
-          parsedOrigin.host === reqHost &&
+          hostMatches &&
           (parsedOrigin.protocol === 'https:' || parsedOrigin.protocol === 'http:')
         ) {
           return callback(null, {
@@ -1802,11 +1868,11 @@ export async function createApp(options?: {
         });
       }
 
-      ensureUploadsDir();
+      const uploadsDir = ensureUploadsDir();
       const attId = makeId('att');
       const storedName = `${attId}${ext}`;
-      const fullPath = path.resolve(UPLOADS_DIR, storedName);
-      if (!fullPath.startsWith(path.resolve(UPLOADS_DIR))) {
+      const fullPath = path.resolve(uploadsDir, storedName);
+      if (!fullPath.startsWith(path.resolve(uploadsDir))) {
         return res.status(400).json({ error: 'Nama berkas tidak valid.' });
       }
 
@@ -1861,10 +1927,11 @@ export async function createApp(options?: {
         return res.status(400).json({ error: 'Lampiran ini berupa tautan Google Drive, buka langsung melalui tautannya.' });
       }
 
+      const uploadsDir = ensureUploadsDir();
       const ext = path.extname(meta.fileName).toLowerCase();
       const key = meta.storageKey || `${meta.id}${ext}`;
-      const fullPath = path.resolve(UPLOADS_DIR, key);
-      if (!fullPath.startsWith(path.resolve(UPLOADS_DIR)) || !fs.existsSync(fullPath)) {
+      const fullPath = path.resolve(uploadsDir, key);
+      if (!fullPath.startsWith(path.resolve(uploadsDir)) || !fs.existsSync(fullPath)) {
         return res.status(404).json({ error: 'Berkas fisik tidak ditemukan di penyimpanan.' });
       }
 
@@ -1895,8 +1962,9 @@ export async function createApp(options?: {
       }
 
       if (meta.storageKey) {
-        const fullPath = path.resolve(UPLOADS_DIR, meta.storageKey);
-        if (fullPath.startsWith(path.resolve(UPLOADS_DIR)) && fs.existsSync(fullPath)) {
+        const uploadsDir = ensureUploadsDir();
+        const fullPath = path.resolve(uploadsDir, meta.storageKey);
+        if (fullPath.startsWith(path.resolve(uploadsDir)) && fs.existsSync(fullPath)) {
           fs.unlinkSync(fullPath);
         }
       }
@@ -2110,12 +2178,72 @@ export async function createApp(options?: {
     res.status(500).json({ error: 'Terjadi kesalahan internal pada server.' });
   });
 
+  let viteInitPromise: Promise<void> | null = null;
+
   if (useVite) {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
+    type MiddlewareHandler = (req: Request, res: Response, next: NextFunction) => void;
+    let readyMiddleware: MiddlewareHandler | null = null;
+
+    viteInitPromise = (async () => {
+      const { createServer: createViteServer } = await import('vite');
+      let nodeModulesWritable = false;
+      try {
+        fs.accessSync(path.resolve(process.cwd(), 'node_modules'), fs.constants.W_OK);
+        nodeModulesWritable = true;
+      } catch {
+        nodeModulesWritable = false;
+      }
+
+      const vite = nodeModulesWritable
+        ? await createViteServer({
+            server: { middlewareMode: true },
+            appType: 'spa',
+          })
+        : await (async () => {
+            const [{ default: react }, { default: tailwindcss }] = await Promise.all([
+              import('@vitejs/plugin-react'),
+              import('@tailwindcss/vite'),
+            ]);
+            return createViteServer({
+              configFile: false,
+              plugins: [react(), tailwindcss()],
+              resolve: {
+                alias: {
+                  '@': process.cwd(),
+                },
+              },
+              cacheDir: path.join(os.tmpdir(), 'sibako-vite-cache'),
+              server: {
+                middlewareMode: true,
+                hmr: process.env.DISABLE_HMR !== 'true',
+                watch: process.env.DISABLE_HMR === 'true' ? null : {},
+              },
+              appType: 'spa',
+            });
+          })();
+
+      readyMiddleware = vite.middlewares as unknown as MiddlewareHandler;
+    })();
+
+    viteInitPromise.catch((err) => {
+      console.error('[GALAT VITE]', err);
     });
-    app.use(vite.middlewares);
+
+    app.use((req, res, next) => {
+      if (readyMiddleware) {
+        return readyMiddleware(req, res, next);
+      }
+      viteInitPromise!
+        .then(() => {
+          if (readyMiddleware) readyMiddleware(req, res, next);
+          else next();
+        })
+        .catch(next);
+    });
+
+    if (!options?.deferVite) {
+      await viteInitPromise;
+    }
   } else if (options?.withVite === undefined) {
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
@@ -2123,13 +2251,17 @@ export async function createApp(options?: {
     });
   }
 
-  return { app, repo };
+  return { app, repo, viteInitPromise };
 }
 
 async function startServer() {
-  const { app, repo } = await createApp();
-  app.listen(PORT, '0.0.0.0', () => {
+  const { app, repo } = await createApp({ deferVite: true });
+  const httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`SIBAKO Dairi berjalan pada http://localhost:${PORT} (driver: ${repo.driver})`);
+  });
+  httpServer.on('error', (err) => {
+    console.error('[GALAT HTTP SERVER]', err);
+    process.exit(1);
   });
 }
 
