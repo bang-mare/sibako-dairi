@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Download, FileJson, FileSpreadsheet, Rotat
 import {
   CardPanel,
   ConfirmModal,
+  EmptyState,
   NoticeBox,
   PageHeader,
   StatusTag,
@@ -169,12 +170,12 @@ export function CadanganView({
           <p className="text-sm text-slate-600 leading-relaxed mb-4">
             Menyertakan 14 koleksi data operasional (OPD, Pegawai, Profil Kesenjangan, Prioritas Kebutuhan, Program HCDP, IDP, Evaluasi F8/F9, Tim, Jadwal, Forum, Dokumen/SK, Klarifikasi, dan Metadata Lampiran). Kredensial akun dan pengaturan sistem tidak diekspor demi keamanan.
           </p>
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5">
             <button
               type="button"
               disabled={busyExport !== null}
               onClick={() => handleExport('xlsx')}
-              className={btnPrimary}
+              className={`${btnPrimary} w-full sm:w-auto`}
             >
               <FileSpreadsheet className="w-4 h-4" />
               {busyExport === 'xlsx' ? 'Menyiapkan Excel...' : 'Unduh Cadangan Excel (.xlsx)'}
@@ -183,7 +184,7 @@ export function CadanganView({
               type="button"
               disabled={busyExport !== null}
               onClick={() => handleExport('json')}
-              className={btnSecondary}
+              className={`${btnSecondary} w-full sm:w-auto`}
             >
               <FileJson className="w-4 h-4" />
               {busyExport === 'json' ? 'Menyiapkan JSON...' : 'Unduh Cadangan JSON (.json)'}
@@ -202,12 +203,12 @@ export function CadanganView({
             className="hidden"
             onChange={handlePickRestoreFile}
           />
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
             <button
               type="button"
               disabled={busyRestore}
               onClick={() => fileRef.current?.click()}
-              className={btnSecondary}
+              className={`${btnSecondary} w-full sm:w-auto`}
             >
               <Upload className="w-4 h-4" />
               Pilih Berkas Cadangan (.json / .xlsx)
@@ -216,7 +217,7 @@ export function CadanganView({
               <button
                 type="button"
                 onClick={() => setRestorePreview(null)}
-                className="text-xs font-semibold text-slate-600 hover:text-slate-900 px-2 py-1"
+                className="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-2 min-h-[40px]"
               >
                 Batalkan Pilihan
               </button>
@@ -268,49 +269,75 @@ export function CadanganView({
         {loadingHistory ? (
           <p className="text-sm text-slate-500 py-6 text-center">Memuat riwayat cadangan...</p>
         ) : history.length > 0 ? (
-          <TableScroll>
-            <table className="w-full min-w-[680px] text-sm text-left tabular-nums">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                  <th className="py-2.5 px-3">Waktu</th>
-                  <th className="py-2.5 px-3">Jenis</th>
-                  <th className="py-2.5 px-3">Nama Berkas</th>
-                  <th className="py-2.5 px-3 text-right">Jumlah Baris</th>
-                  <th className="py-2.5 px-3">Pelaksana</th>
-                  <th className="py-2.5 px-3">Keterangan</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {history.map((h) => (
-                  <tr key={h.id} className="hover:bg-slate-50">
-                    <td className="py-2.5 px-3 text-xs text-slate-700 whitespace-nowrap">
-                      {new Date(h.createdAt).toLocaleString('id-ID')}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <StatusTag
-                        label={
-                          h.format === 'restore'
-                            ? 'Pemulihan'
-                            : h.format === 'xlsx'
-                            ? 'Excel (.xlsx)'
-                            : 'JSON (.json)'
-                        }
-                        tone={h.format === 'restore' ? 'warn' : 'ok'}
-                      />
-                    </td>
-                    <td className="py-2.5 px-3 font-mono text-xs text-slate-800">{h.fileName}</td>
-                    <td className="py-2.5 px-3 text-right font-semibold">{h.totalRows}</td>
-                    <td className="py-2.5 px-3 text-slate-700">{h.actorName}</td>
-                    <td className="py-2.5 px-3 text-xs text-slate-600">{h.notes}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
+          <>
+            <div className="md:hidden divide-y divide-slate-200 -mx-4">
+              {history.map((h) => (
+                <div key={h.id} className="px-4 py-3.5 space-y-1.5 tabular-nums">
+                  <div className="flex items-center justify-between gap-2">
+                    <StatusTag
+                      label={
+                        h.format === 'restore'
+                          ? 'Pemulihan'
+                          : h.format === 'xlsx'
+                          ? 'Excel (.xlsx)'
+                          : 'JSON (.json)'
+                      }
+                      tone={h.format === 'restore' ? 'warn' : 'ok'}
+                    />
+                    <span className="text-xs font-semibold text-slate-800">{h.totalRows} baris</span>
+                  </div>
+                  <div className="font-mono text-xs text-slate-900 break-all">{h.fileName}</div>
+                  <div className="text-xs text-slate-500">
+                    {new Date(h.createdAt).toLocaleString('id-ID')} · {h.actorName}
+                  </div>
+                  {h.notes && <div className="text-xs text-slate-600">{h.notes}</div>}
+                </div>
+              ))}
+            </div>
+            <div className="hidden md:block">
+              <TableScroll>
+                <table className="w-full min-w-[680px] text-sm text-left tabular-nums">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                      <th className="py-2.5 px-3">Waktu</th>
+                      <th className="py-2.5 px-3">Jenis</th>
+                      <th className="py-2.5 px-3">Nama Berkas</th>
+                      <th className="py-2.5 px-3 text-right">Jumlah Baris</th>
+                      <th className="py-2.5 px-3">Pelaksana</th>
+                      <th className="py-2.5 px-3">Keterangan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {history.map((h) => (
+                      <tr key={h.id} className="hover:bg-slate-50">
+                        <td className="py-2.5 px-3 text-xs text-slate-700 whitespace-nowrap">
+                          {new Date(h.createdAt).toLocaleString('id-ID')}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <StatusTag
+                            label={
+                              h.format === 'restore'
+                                ? 'Pemulihan'
+                                : h.format === 'xlsx'
+                                ? 'Excel (.xlsx)'
+                                : 'JSON (.json)'
+                            }
+                            tone={h.format === 'restore' ? 'warn' : 'ok'}
+                          />
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-xs text-slate-800">{h.fileName}</td>
+                        <td className="py-2.5 px-3 text-right font-semibold">{h.totalRows}</td>
+                        <td className="py-2.5 px-3 text-slate-700">{h.actorName}</td>
+                        <td className="py-2.5 px-3 text-xs text-slate-600">{h.notes}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableScroll>
+            </div>
+          </>
         ) : (
-          <p className="text-sm text-slate-500 py-6 text-center">
-            Belum ada riwayat pencadangan atau pemulihan data.
-          </p>
+          <EmptyState title="Belum ada riwayat pencadangan atau pemulihan data" />
         )}
       </CardPanel>
 

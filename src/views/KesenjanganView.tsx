@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, Plus } from 'lucide-react';
 import {
+  ActionMenu,
   CardPanel,
   ConfirmModal,
+  EmptyState,
   ModalDialog,
   NoticeBox,
   PageHeader,
@@ -16,6 +18,7 @@ import {
   btnSecondary,
   inputCls,
   selectCls,
+  textareaCls,
 } from '../components/Ui.js';
 import { dataProvider } from '../services/dataProvider.js';
 import type {
@@ -357,22 +360,21 @@ export function KesenjanganView({
                 Tambah profil kebutuhan
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => exportCsvFile('kesenjangan-f3.csv', f3Headers, f3ExportRows())}
-              className={btnSecondary}
-            >
-              <Download className="w-4 h-4" />
-              CSV F3
-            </button>
-            <button
-              type="button"
-              onClick={() => exportXlsxFile('kesenjangan-f3.xlsx', 'F3 Kesenjangan', f3Headers, f3ExportRows())}
-              className={btnSecondary}
-            >
-              <Download className="w-4 h-4" />
-              Excel (.xlsx)
-            </button>
+            <ActionMenu
+              label="Ekspor F3"
+              items={[
+                {
+                  label: 'Ekspor CSV F3',
+                  icon: <Download className="w-4 h-4" />,
+                  onClick: () => exportCsvFile('kesenjangan-f3.csv', f3Headers, f3ExportRows()),
+                },
+                {
+                  label: 'Ekspor Excel (.xlsx)',
+                  icon: <Download className="w-4 h-4" />,
+                  onClick: () => exportXlsxFile('kesenjangan-f3.xlsx', 'F3 Kesenjangan', f3Headers, f3ExportRows()),
+                },
+              ]}
+            />
           </>
         }
       />
@@ -398,56 +400,108 @@ export function KesenjanganView({
 
           <CardPanel>
             {f3Result.rows.length > 0 ? (
-              <TableScroll>
-                <table className="w-full min-w-[840px] text-sm text-left tabular-nums">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                      <th className="py-2.5 px-3">Kebutuhan</th>
-                      <th className="py-2.5 px-3">Jenis</th>
-                      <th className="py-2.5 px-3">Aspek</th>
-                      <th className="py-2.5 px-3 text-right">OPD</th>
-                      <th className="py-2.5 px-3 text-right">Pegawai</th>
-                      <th className="py-2.5 px-3 text-right">Skor</th>
-                      <th className="py-2.5 px-3">Kategori</th>
-                      <th className="py-2.5 px-3">Metode</th>
-                      <th className="py-2.5 px-3">Saran</th>
-                      <th className="py-2.5 px-3">Prioritas final</th>
-                      <th className="py-2.5 px-3">Level</th>
-                      {canSetPrio && <th className="py-2.5 px-3 text-right">Aksi</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {f3Result.rows.map((r) => (
-                      <tr key={r.kebutuhan} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-3 font-semibold text-slate-900">{r.kebutuhan}</td>
-                        <td className="py-2.5 px-3">{r.jenis}</td>
-                        <td className="py-2.5 px-3">{r.aspek}</td>
-                        <td className="py-2.5 px-3 text-right">{r.jOpd}</td>
-                        <td className="py-2.5 px-3 text-right">{r.n}</td>
-                        <td className="py-2.5 px-3 text-right font-semibold">{r.avg.toFixed(1)}</td>
-                        <td className="py-2.5 px-3">{r.kat ? <StatusTag label={r.kat} /> : '–'}</td>
-                        <td className="py-2.5 px-3 text-slate-600">{r.metode}</td>
-                        <td className="py-2.5 px-3">
-                          <StatusTag label={r.saran} />
-                        </td>
-                        <td className="py-2.5 px-3">
-                          {r.final ? <StatusTag label={r.final} /> : <span className="text-slate-400">–</span>}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-700">{r.level || '–'}</td>
-                        {canSetPrio && (
-                          <td className="py-2.5 px-3 text-right">
-                            <button type="button" onClick={() => openPrioModal(r)} className={btnAltSm}>
-                              Tetapkan
-                            </button>
-                          </td>
+              <>
+                <div className="md:hidden divide-y divide-slate-200 -mx-4">
+                  {f3Result.rows.map((r) => (
+                    <div key={r.kebutuhan} className="px-4 py-3.5 space-y-2.5 tabular-nums">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-sm text-slate-900">{r.kebutuhan}</div>
+                          <div className="text-xs text-slate-500 mt-0.5">
+                            {r.jenis} · {r.aspek} · {r.metode}
+                          </div>
+                        </div>
+                        <StatusTag label={r.final || r.saran} />
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 text-xs bg-slate-50 rounded-lg px-3 py-2 text-center">
+                        <div>
+                          <div className="text-slate-500">OPD</div>
+                          <div className="font-bold text-slate-900">{r.jOpd}</div>
+                        </div>
+                        <div>
+                          <div className="text-slate-500">Pegawai</div>
+                          <div className="font-bold text-slate-900">{r.n}</div>
+                        </div>
+                        <div>
+                          <div className="text-slate-500">Skor</div>
+                          <div className="font-bold text-slate-900">{r.avg.toFixed(1)}</div>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                        {r.kat && (
+                          <span>
+                            Kategori: <StatusTag label={r.kat} />
+                          </span>
                         )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </TableScroll>
+                        <span>
+                          Saran: <strong className="text-slate-800">{r.saran}</strong>
+                        </span>
+                        {r.level && <span>· Level: {r.level}</span>}
+                      </div>
+                      {canSetPrio && (
+                        <div className="pt-0.5">
+                          <button type="button" onClick={() => openPrioModal(r)} className={`${btnAltSm} w-full`}>
+                            Tetapkan Prioritas Final
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="hidden md:block">
+                  <TableScroll>
+                    <table className="w-full min-w-[840px] text-sm text-left tabular-nums">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                          <th className="py-2.5 px-3">Kebutuhan</th>
+                          <th className="py-2.5 px-3">Jenis</th>
+                          <th className="py-2.5 px-3">Aspek</th>
+                          <th className="py-2.5 px-3 text-right">OPD</th>
+                          <th className="py-2.5 px-3 text-right">Pegawai</th>
+                          <th className="py-2.5 px-3 text-right">Skor</th>
+                          <th className="py-2.5 px-3">Kategori</th>
+                          <th className="py-2.5 px-3">Metode</th>
+                          <th className="py-2.5 px-3">Saran</th>
+                          <th className="py-2.5 px-3">Prioritas final</th>
+                          <th className="py-2.5 px-3">Level</th>
+                          {canSetPrio && <th className="py-2.5 px-3 text-right">Aksi</th>}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {f3Result.rows.map((r) => (
+                          <tr key={r.kebutuhan} className="hover:bg-slate-50">
+                            <td className="py-2.5 px-3 font-semibold text-slate-900">{r.kebutuhan}</td>
+                            <td className="py-2.5 px-3">{r.jenis}</td>
+                            <td className="py-2.5 px-3">{r.aspek}</td>
+                            <td className="py-2.5 px-3 text-right">{r.jOpd}</td>
+                            <td className="py-2.5 px-3 text-right">{r.n}</td>
+                            <td className="py-2.5 px-3 text-right font-semibold">{r.avg.toFixed(1)}</td>
+                            <td className="py-2.5 px-3">{r.kat ? <StatusTag label={r.kat} /> : '–'}</td>
+                            <td className="py-2.5 px-3 text-slate-600">{r.metode}</td>
+                            <td className="py-2.5 px-3">
+                              <StatusTag label={r.saran} />
+                            </td>
+                            <td className="py-2.5 px-3">
+                              {r.final ? <StatusTag label={r.final} /> : <span className="text-slate-400">–</span>}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-700">{r.level || '–'}</td>
+                            {canSetPrio && (
+                              <td className="py-2.5 px-3 text-right">
+                                <button type="button" onClick={() => openPrioModal(r)} className={btnAltSm}>
+                                  Tetapkan
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </TableScroll>
+                </div>
+              </>
             ) : (
-              <p className="text-sm text-slate-500 py-6 text-center">Belum ada profil kebutuhan kompetensi.</p>
+              <EmptyState title="Belum ada profil kebutuhan kompetensi" />
             )}
           </CardPanel>
         </>
@@ -455,7 +509,7 @@ export function KesenjanganView({
 
       {tab === 'profil' && (
         <CardPanel>
-          <div className="mb-3 max-w-sm">
+          <div className="mb-4 max-w-sm">
             <label htmlFor="profil-q" className="sr-only">
               Cari profil kebutuhan
             </label>
@@ -473,60 +527,109 @@ export function KesenjanganView({
           </div>
           {pagedProfil.length > 0 ? (
             <>
-              <TableScroll>
-                <table className="w-full min-w-[780px] text-sm text-left tabular-nums">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                      <th className="py-2.5 px-3">Pegawai</th>
-                      <th className="py-2.5 px-3">OPD</th>
-                      <th className="py-2.5 px-3">Kebutuhan</th>
-                      <th className="py-2.5 px-3">Jenis / Aspek</th>
-                      <th className="py-2.5 px-3 text-right">Skor K</th>
-                      <th className="py-2.5 px-3 text-right">Kinerja</th>
-                      <th className="py-2.5 px-3 text-right">Gabungan</th>
-                      <th className="py-2.5 px-3">Kategori</th>
-                      <th className="py-2.5 px-3">Level</th>
-                      {canEditProfil && <th className="py-2.5 px-3 text-right">Aksi</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {pagedProfil.map((p) => {
-                      const s = skorGabungan(p);
-                      const k = kategoriSkor(s, conf);
-                      const canRow = role === 'admin' || (role === 'opd' && p.opd === data.me.opd);
-                      return (
-                        <tr key={p.id} className="hover:bg-slate-50">
-                          <td className="py-2.5 px-3 font-semibold text-slate-900">{p.nama}</td>
-                          <td className="py-2.5 px-3 text-slate-700">{p.opd}</td>
-                          <td className="py-2.5 px-3 text-slate-900">{p.kebutuhan}</td>
-                          <td className="py-2.5 px-3 text-xs text-slate-600">
-                            {p.jenis} · {p.aspek}
-                          </td>
-                          <td className="py-2.5 px-3 text-right">{p.skorK || '–'}</td>
-                          <td className="py-2.5 px-3 text-right">{p.skorKinerja || '–'}</td>
-                          <td className="py-2.5 px-3 text-right font-semibold">{s ? s.toFixed(1) : '–'}</td>
-                          <td className="py-2.5 px-3">{k ? <StatusTag label={k} /> : '–'}</td>
-                          <td className="py-2.5 px-3">{p.level}</td>
-                          {canEditProfil && (
-                            <td className="py-2.5 px-3 text-right">
-                              {canRow && (
-                                <div className="inline-flex items-center gap-1.5">
-                                  <button type="button" onClick={() => openEditProfil(p)} className={btnAltSm}>
-                                    Ubah
-                                  </button>
-                                  <button type="button" onClick={() => setDeletingProfil(p)} className={btnDangerSm}>
-                                    Hapus
-                                  </button>
-                                </div>
-                              )}
+              <div className="md:hidden divide-y divide-slate-200 -mx-4">
+                {pagedProfil.map((p) => {
+                  const s = skorGabungan(p);
+                  const k = kategoriSkor(s, conf);
+                  const canRow = role === 'admin' || (role === 'opd' && p.opd === data.me.opd);
+                  return (
+                    <div key={p.id} className="px-4 py-3.5 space-y-2 tabular-nums">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-sm text-slate-900">{p.nama}</div>
+                          <div className="text-xs text-slate-500">{p.opd}</div>
+                        </div>
+                        {k ? <StatusTag label={k} /> : <span className="text-xs text-slate-400">–</span>}
+                      </div>
+                      <div className="text-sm font-medium text-slate-800">{p.kebutuhan}</div>
+                      <div className="text-xs text-slate-500">
+                        {p.jenis} · {p.aspek} · Level {p.level}
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 text-xs bg-slate-50 rounded-lg px-3 py-2 text-center">
+                        <div>
+                          <div className="text-slate-500">Skor K</div>
+                          <div className="font-semibold text-slate-900">{p.skorK || '–'}</div>
+                        </div>
+                        <div>
+                          <div className="text-slate-500">Kinerja</div>
+                          <div className="font-semibold text-slate-900">{p.skorKinerja || '–'}</div>
+                        </div>
+                        <div>
+                          <div className="text-slate-500">Gabungan</div>
+                          <div className="font-bold text-slate-900">{s ? s.toFixed(1) : '–'}</div>
+                        </div>
+                      </div>
+                      {canEditProfil && canRow && (
+                        <div className="flex items-center gap-2 pt-0.5">
+                          <button type="button" onClick={() => openEditProfil(p)} className={`${btnAltSm} flex-1`}>
+                            Ubah
+                          </button>
+                          <button type="button" onClick={() => setDeletingProfil(p)} className={`${btnDangerSm} flex-1`}>
+                            Hapus
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="hidden md:block">
+                <TableScroll>
+                  <table className="w-full min-w-[780px] text-sm text-left tabular-nums">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                        <th className="py-2.5 px-3">Pegawai</th>
+                        <th className="py-2.5 px-3">OPD</th>
+                        <th className="py-2.5 px-3">Kebutuhan</th>
+                        <th className="py-2.5 px-3">Jenis / Aspek</th>
+                        <th className="py-2.5 px-3 text-right">Skor K</th>
+                        <th className="py-2.5 px-3 text-right">Kinerja</th>
+                        <th className="py-2.5 px-3 text-right">Gabungan</th>
+                        <th className="py-2.5 px-3">Kategori</th>
+                        <th className="py-2.5 px-3">Level</th>
+                        {canEditProfil && <th className="py-2.5 px-3 text-right">Aksi</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {pagedProfil.map((p) => {
+                        const s = skorGabungan(p);
+                        const k = kategoriSkor(s, conf);
+                        const canRow = role === 'admin' || (role === 'opd' && p.opd === data.me.opd);
+                        return (
+                          <tr key={p.id} className="hover:bg-slate-50">
+                            <td className="py-2.5 px-3 font-semibold text-slate-900">{p.nama}</td>
+                            <td className="py-2.5 px-3 text-slate-700">{p.opd}</td>
+                            <td className="py-2.5 px-3 text-slate-900">{p.kebutuhan}</td>
+                            <td className="py-2.5 px-3 text-xs text-slate-600">
+                              {p.jenis} · {p.aspek}
                             </td>
-                          )}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </TableScroll>
+                            <td className="py-2.5 px-3 text-right">{p.skorK || '–'}</td>
+                            <td className="py-2.5 px-3 text-right">{p.skorKinerja || '–'}</td>
+                            <td className="py-2.5 px-3 text-right font-semibold">{s ? s.toFixed(1) : '–'}</td>
+                            <td className="py-2.5 px-3">{k ? <StatusTag label={k} /> : '–'}</td>
+                            <td className="py-2.5 px-3">{p.level}</td>
+                            {canEditProfil && (
+                              <td className="py-2.5 px-3 text-right">
+                                {canRow && (
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <button type="button" onClick={() => openEditProfil(p)} className={btnAltSm}>
+                                      Ubah
+                                    </button>
+                                    <button type="button" onClick={() => setDeletingProfil(p)} className={btnDangerSm}>
+                                      Hapus
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </TableScroll>
+              </div>
               <PaginationBar
                 total={profilTotal}
                 page={safeProfilPage}
@@ -535,7 +638,7 @@ export function KesenjanganView({
               />
             </>
           ) : (
-            <p className="text-sm text-slate-500 py-6 text-center">Belum ada profil kebutuhan.</p>
+            <EmptyState title="Belum ada profil kebutuhan" />
           )}
         </CardPanel>
       )}
@@ -553,54 +656,96 @@ export function KesenjanganView({
           }
         >
           {data.klar.length > 0 ? (
-            <TableScroll>
-              <table className="w-full min-w-[700px] text-sm text-left tabular-nums">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                    <th className="py-2.5 px-3">OPD</th>
-                    <th className="py-2.5 px-3">Tanggal</th>
-                    <th className="py-2.5 px-3">Kebutuhan / Data</th>
-                    <th className="py-2.5 px-3">Temuan</th>
-                    <th className="py-2.5 px-3">Tindak Lanjut</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    {canEditProfil && <th className="py-2.5 px-3 text-right">Aksi</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {data.klar.map((k) => {
-                    const canRow = role === 'admin' || (role === 'opd' && k.opd === data.me.opd);
-                    return (
-                      <tr key={k.id} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-3 font-semibold text-slate-900">{k.opd}</td>
-                        <td className="py-2.5 px-3 whitespace-nowrap text-slate-700">{k.tanggal}</td>
-                        <td className="py-2.5 px-3 text-slate-900">{k.kebutuhan}</td>
-                        <td className="py-2.5 px-3 text-slate-700">{k.temuan || '–'}</td>
-                        <td className="py-2.5 px-3 text-slate-700">{k.tindak || '–'}</td>
-                        <td className="py-2.5 px-3">
-                          <StatusTag label={k.status || 'Terbuka'} />
-                        </td>
-                        {canEditProfil && (
-                          <td className="py-2.5 px-3 text-right">
-                            {canRow && (
-                              <div className="inline-flex items-center gap-1.5">
-                                <button type="button" onClick={() => openEditKlar(k)} className={btnAltSm}>
-                                  Ubah
-                                </button>
-                                <button type="button" onClick={() => setDeletingKlar(k)} className={btnDangerSm}>
-                                  Hapus
-                                </button>
-                              </div>
-                            )}
-                          </td>
-                        )}
+            <>
+              <div className="md:hidden divide-y divide-slate-200 -mx-4">
+                {data.klar.map((k) => {
+                  const canRow = role === 'admin' || (role === 'opd' && k.opd === data.me.opd);
+                  return (
+                    <div key={k.id} className="px-4 py-3.5 space-y-2 tabular-nums">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-sm text-slate-900">{k.opd}</div>
+                          <div className="text-xs text-slate-500">{k.tanggal}</div>
+                        </div>
+                        <StatusTag label={k.status || 'Terbuka'} />
+                      </div>
+                      <div className="text-sm font-medium text-slate-800">{k.kebutuhan}</div>
+                      {k.temuan && (
+                        <div className="text-xs text-slate-600">
+                          <strong className="text-slate-700">Temuan:</strong> {k.temuan}
+                        </div>
+                      )}
+                      {k.tindak && (
+                        <div className="text-xs text-slate-600">
+                          <strong className="text-slate-700">Tindak lanjut:</strong> {k.tindak}
+                        </div>
+                      )}
+                      {canEditProfil && canRow && (
+                        <div className="flex items-center gap-2 pt-0.5">
+                          <button type="button" onClick={() => openEditKlar(k)} className={`${btnAltSm} flex-1`}>
+                            Ubah
+                          </button>
+                          <button type="button" onClick={() => setDeletingKlar(k)} className={`${btnDangerSm} flex-1`}>
+                            Hapus
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="hidden md:block">
+                <TableScroll>
+                  <table className="w-full min-w-[700px] text-sm text-left tabular-nums">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                        <th className="py-2.5 px-3">OPD</th>
+                        <th className="py-2.5 px-3">Tanggal</th>
+                        <th className="py-2.5 px-3">Kebutuhan / Data</th>
+                        <th className="py-2.5 px-3">Temuan</th>
+                        <th className="py-2.5 px-3">Tindak Lanjut</th>
+                        <th className="py-2.5 px-3">Status</th>
+                        {canEditProfil && <th className="py-2.5 px-3 text-right">Aksi</th>}
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </TableScroll>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {data.klar.map((k) => {
+                        const canRow = role === 'admin' || (role === 'opd' && k.opd === data.me.opd);
+                        return (
+                          <tr key={k.id} className="hover:bg-slate-50">
+                            <td className="py-2.5 px-3 font-semibold text-slate-900">{k.opd}</td>
+                            <td className="py-2.5 px-3 whitespace-nowrap text-slate-700">{k.tanggal}</td>
+                            <td className="py-2.5 px-3 text-slate-900">{k.kebutuhan}</td>
+                            <td className="py-2.5 px-3 text-slate-700">{k.temuan || '–'}</td>
+                            <td className="py-2.5 px-3 text-slate-700">{k.tindak || '–'}</td>
+                            <td className="py-2.5 px-3">
+                              <StatusTag label={k.status || 'Terbuka'} />
+                            </td>
+                            {canEditProfil && (
+                              <td className="py-2.5 px-3 text-right">
+                                {canRow && (
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <button type="button" onClick={() => openEditKlar(k)} className={btnAltSm}>
+                                      Ubah
+                                    </button>
+                                    <button type="button" onClick={() => setDeletingKlar(k)} className={btnDangerSm}>
+                                      Hapus
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </TableScroll>
+              </div>
+            </>
           ) : (
-            <p className="text-sm text-slate-500 py-6 text-center">Belum ada catatan klarifikasi OPD.</p>
+            <EmptyState title="Belum ada catatan klarifikasi OPD" />
           )}
         </CardPanel>
       )}
@@ -878,7 +1023,7 @@ export function KesenjanganView({
               rows={2}
               value={klarForm.temuan}
               onChange={(e) => setKlarForm({ ...klarForm, temuan: e.target.value })}
-              className={inputCls}
+              className={textareaCls}
             />
           </div>
           <div className="sm:col-span-2">
@@ -890,7 +1035,7 @@ export function KesenjanganView({
               rows={2}
               value={klarForm.tindak}
               onChange={(e) => setKlarForm({ ...klarForm, tindak: e.target.value })}
-              className={inputCls}
+              className={textareaCls}
             />
           </div>
           <div>

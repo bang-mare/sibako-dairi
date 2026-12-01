@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Download, Plus } from 'lucide-react';
+import { CalendarPlus, Download, Plus } from 'lucide-react';
 import {
+  ActionMenu,
   CardPanel,
   ConfirmModal,
+  EmptyState,
   ModalDialog,
   NoticeBox,
   PageHeader,
@@ -14,6 +16,8 @@ import {
   btnSecondary,
   inputCls,
   selectCls,
+  textareaCls,
+  type ActionMenuItem,
 } from '../components/Ui.js';
 import type { ScopedDataset, TimItem, TugasItem } from '../types/simKompetensi.js';
 import {
@@ -224,6 +228,28 @@ export function AlurView({
       r.keluaran,
     ]);
 
+  const jadwalMenuItems: ActionMenuItem[] = [
+    ...(isAdmin && data.tugas.length === 0
+      ? [
+          {
+            label: 'Buat jadwal standar (12 tahapan)',
+            icon: <CalendarPlus className="w-4 h-4" />,
+            onClick: onSeedStandardTugas,
+          },
+        ]
+      : []),
+    {
+      label: 'Ekspor CSV',
+      icon: <Download className="w-4 h-4" />,
+      onClick: () => exportCsvFile('jadwal-kerja-mundur.csv', jadwalHeads, jadwalExportRows()),
+    },
+    {
+      label: 'Ekspor Excel (.xlsx)',
+      icon: <Download className="w-4 h-4" />,
+      onClick: () => exportXlsxFile('jadwal-kerja-mundur.xlsx', 'Jadwal Mundur', jadwalHeads, jadwalExportRows()),
+    },
+  ];
+
   return (
     <div>
       <PageHeader
@@ -233,30 +259,45 @@ export function AlurView({
 
       {role !== 'asn' && (
         <CardPanel title="Tujuh Langkah Penyusunan HCDP (Status Otomatis dari Data)">
-          <TableScroll>
-            <table className="w-full min-w-[540px] text-sm text-left tabular-nums">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                  <th className="py-2 px-3">Langkah</th>
-                  <th className="py-2 px-3">Kegiatan</th>
-                  <th className="py-2 px-3">Ringkasan Data</th>
-                  <th className="py-2 px-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {tujuhLangkah.steps.map((s) => (
-                  <tr key={s.langkah}>
-                    <td className="py-2.5 px-3 font-semibold text-slate-900 whitespace-nowrap">{s.langkah}</td>
-                    <td className="py-2.5 px-3 text-slate-800">{s.kegiatan}</td>
-                    <td className="py-2.5 px-3 text-slate-600">{s.ringkasan}</td>
-                    <td className="py-2.5 px-3">
-                      <StatusTag label={s.status} />
-                    </td>
+          <div className="md:hidden divide-y divide-slate-200 -mx-4">
+            {tujuhLangkah.steps.map((s) => (
+              <div key={s.langkah} className="px-4 py-3.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-blue-900 uppercase tracking-wide">{s.langkah}</span>
+                  <StatusTag label={s.status} />
+                </div>
+                <div className="text-sm font-semibold text-slate-900">{s.kegiatan}</div>
+                <div className="text-xs text-slate-600 leading-relaxed">{s.ringkasan}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block">
+            <TableScroll>
+              <table className="w-full min-w-[540px] text-sm text-left tabular-nums">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                    <th className="py-2.5 px-3">Langkah</th>
+                    <th className="py-2.5 px-3">Kegiatan</th>
+                    <th className="py-2.5 px-3">Ringkasan Data</th>
+                    <th className="py-2.5 px-3">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {tujuhLangkah.steps.map((s) => (
+                    <tr key={s.langkah}>
+                      <td className="py-2.5 px-3 font-semibold text-slate-900 whitespace-nowrap">{s.langkah}</td>
+                      <td className="py-2.5 px-3 text-slate-800">{s.kegiatan}</td>
+                      <td className="py-2.5 px-3 text-slate-600">{s.ringkasan}</td>
+                      <td className="py-2.5 px-3">
+                        <StatusTag label={s.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
+          </div>
         </CardPanel>
       )}
 
@@ -264,39 +305,19 @@ export function AlurView({
         title="Jadwal Kerja Mundur dari Target SK Penetapan HCDP"
         actions={
           <>
-            {isAdmin && data.tugas.length === 0 && (
-              <button type="button" onClick={onSeedStandardTugas} className={btnSecondary}>
-                Buat jadwal standar (12 tahapan)
-              </button>
-            )}
             {isAdmin && (
               <button type="button" onClick={openAddTugas} className={btnPrimary}>
                 <Plus className="w-4 h-4" />
                 Tambah tahapan
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => exportCsvFile('jadwal-kerja-mundur.csv', jadwalHeads, jadwalExportRows())}
-              className={btnSecondary}
-            >
-              <Download className="w-4 h-4" />
-              CSV
-            </button>
-            <button
-              type="button"
-              onClick={() => exportXlsxFile('jadwal-kerja-mundur.xlsx', 'Jadwal Mundur', jadwalHeads, jadwalExportRows())}
-              className={btnSecondary}
-            >
-              <Download className="w-4 h-4" />
-              Excel (.xlsx)
-            </button>
+            <ActionMenu label="Ekspor & Lainnya" items={jadwalMenuItems} />
           </>
         }
       >
-        <form onSubmit={handleSaveJadwalParam} className="grid grid-cols-1 sm:grid-cols-[220px_1fr_auto] gap-3 mb-4 items-end">
+        <form onSubmit={handleSaveJadwalParam} className="grid grid-cols-1 md:grid-cols-[200px_1fr_auto] gap-3 mb-4 items-end">
           <div>
-            <label htmlFor="tg-sk" className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="tg-sk" className="block text-xs font-semibold text-slate-700 mb-1.5">
               Target SK Penetapan HCDP
             </label>
             <input
@@ -309,7 +330,7 @@ export function AlurView({
             />
           </div>
           <div>
-            <label htmlFor="tg-libur" className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="tg-libur" className="block text-xs font-semibold text-slate-700 mb-1.5">
               Hari libur nasional / cuti bersama (YYYY-MM-DD, pisahkan spasi atau koma)
             </label>
             <input
@@ -319,7 +340,7 @@ export function AlurView({
               value={libur}
               onChange={(e) => setLibur(e.target.value)}
               placeholder="Contoh: 2027-01-01, 2027-03-11"
-              className={`${inputCls} font-mono text-xs`}
+              className={`${inputCls} font-mono`}
             />
           </div>
           {isAdmin && (
@@ -347,55 +368,98 @@ export function AlurView({
         </NoticeBox>
 
         {jadwal.rows.length > 0 ? (
-          <TableScroll>
-            <table className="w-full min-w-[760px] text-sm text-left tabular-nums">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                  <th className="py-2.5 px-3">No</th>
-                  <th className="py-2.5 px-3">Tahapan</th>
-                  <th className="py-2.5 px-3">PIC</th>
-                  <th className="py-2.5 px-3 text-right">Durasi (HK)</th>
-                  <th className="py-2.5 px-3">Mulai</th>
-                  <th className="py-2.5 px-3">Selesai</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Keluaran</th>
-                  {isAdmin && <th className="py-2.5 px-3 text-right">Aksi</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {jadwal.rows.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50">
-                    <td className="py-2.5 px-3 font-semibold">{r.urut}</td>
-                    <td className="py-2.5 px-3 font-medium text-slate-900">{r.nama}</td>
-                    <td className="py-2.5 px-3 text-slate-700">{r.pic}</td>
-                    <td className="py-2.5 px-3 text-right">{r.durasi}</td>
-                    <td className="py-2.5 px-3 whitespace-nowrap">{formatTanggalId(r.mul)}</td>
-                    <td className="py-2.5 px-3 whitespace-nowrap font-semibold">{formatTanggalId(r.sel)}</td>
-                    <td className="py-2.5 px-3">
-                      <StatusTag label={r.terlambat ? 'Terlambat' : r.status || 'Belum mulai'} />
-                    </td>
-                    <td className="py-2.5 px-3 text-slate-600">{r.keluaran}</td>
-                    {isAdmin && (
-                      <td className="py-2.5 px-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button type="button" onClick={() => openEditTugas(r)} className={btnAltSm}>
-                            Ubah
-                          </button>
-                          <button type="button" onClick={() => setDeletingTugas(r)} className={btnDangerSm}>
-                            Hapus
-                          </button>
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
+          <>
+            <div className="md:hidden divide-y divide-slate-200 -mx-4">
+              {jadwal.rows.map((r) => (
+                <div key={r.id} className="px-4 py-3.5 space-y-2 tabular-nums">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="font-mono text-xs font-bold text-slate-400 mr-1.5">#{r.urut}</span>
+                      <span className="font-semibold text-sm text-slate-900">{r.nama}</span>
+                    </div>
+                    <StatusTag label={r.terlambat ? 'Terlambat' : r.status || 'Belum mulai'} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 rounded-lg px-3 py-2">
+                    <div>
+                      <div className="text-slate-500">Mulai</div>
+                      <div className="font-medium text-slate-800">{formatTanggalId(r.mul)}</div>
+                    </div>
+                    <div>
+                      <div className="text-slate-500">Selesai ({r.durasi} HK)</div>
+                      <div className="font-semibold text-slate-900">{formatTanggalId(r.sel)}</div>
+                    </div>
+                  </div>
+                  <div className="text-xs text-slate-600 space-y-0.5">
+                    <div>PIC: <span className="font-medium text-slate-800">{r.pic || '–'}</span></div>
+                    {r.keluaran && <div>Keluaran: <span className="text-slate-700">{r.keluaran}</span></div>}
+                  </div>
+                  {isAdmin && (
+                    <div className="flex items-center gap-2 pt-1">
+                      <button type="button" onClick={() => openEditTugas(r)} className={`${btnAltSm} flex-1`}>
+                        Ubah
+                      </button>
+                      <button type="button" onClick={() => setDeletingTugas(r)} className={`${btnDangerSm} flex-1`}>
+                        Hapus
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden md:block">
+              <TableScroll>
+                <table className="w-full min-w-[760px] text-sm text-left tabular-nums">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                      <th className="py-2.5 px-3">No</th>
+                      <th className="py-2.5 px-3">Tahapan</th>
+                      <th className="py-2.5 px-3">PIC</th>
+                      <th className="py-2.5 px-3 text-right">Durasi (HK)</th>
+                      <th className="py-2.5 px-3">Mulai</th>
+                      <th className="py-2.5 px-3">Selesai</th>
+                      <th className="py-2.5 px-3">Status</th>
+                      <th className="py-2.5 px-3">Keluaran</th>
+                      {isAdmin && <th className="py-2.5 px-3 text-right">Aksi</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {jadwal.rows.map((r) => (
+                      <tr key={r.id} className="hover:bg-slate-50">
+                        <td className="py-2.5 px-3 font-semibold">{r.urut}</td>
+                        <td className="py-2.5 px-3 font-medium text-slate-900">{r.nama}</td>
+                        <td className="py-2.5 px-3 text-slate-700">{r.pic}</td>
+                        <td className="py-2.5 px-3 text-right">{r.durasi}</td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">{formatTanggalId(r.mul)}</td>
+                        <td className="py-2.5 px-3 whitespace-nowrap font-semibold">{formatTanggalId(r.sel)}</td>
+                        <td className="py-2.5 px-3">
+                          <StatusTag label={r.terlambat ? 'Terlambat' : r.status || 'Belum mulai'} />
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-600">{r.keluaran}</td>
+                        {isAdmin && (
+                          <td className="py-2.5 px-3 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button type="button" onClick={() => openEditTugas(r)} className={btnAltSm}>
+                                Ubah
+                              </button>
+                              <button type="button" onClick={() => setDeletingTugas(r)} className={btnDangerSm}>
+                                Hapus
+                              </button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableScroll>
+            </div>
+          </>
         ) : (
-          <p className="text-sm text-slate-500 py-6 text-center">
-            Belum ada tahapan jadwal. Admin BKPSDM dapat membuat jadwal standar 12 tahapan.
-          </p>
+          <EmptyState
+            title="Belum ada tahapan jadwal"
+            description="Admin BKPSDM dapat membuat jadwal standar 12 tahapan atau menambah tahapan secara manual."
+          />
         )}
       </CardPanel>
 
@@ -412,56 +476,86 @@ export function AlurView({
           }
         >
           {data.tim.length > 0 ? (
-            <TableScroll>
-              <table className="w-full min-w-[640px] text-sm text-left">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                    <th className="py-2 px-3">Nama</th>
-                    <th className="py-2 px-3">Jabatan</th>
-                    <th className="py-2 px-3">Peran dalam Tim</th>
-                    <th className="py-2 px-3">Tugas Utama</th>
-                    <th className="py-2 px-3">Kontak</th>
-                    {isAdmin && <th className="py-2 px-3 text-right">Aksi</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {data.tim.map((m) => (
-                    <tr key={m.id}>
-                      <td className="py-2.5 px-3 font-semibold text-slate-900">{m.nama}</td>
-                      <td className="py-2.5 px-3 text-slate-700">{m.jabatan}</td>
-                      <td className="py-2.5 px-3 font-medium text-blue-900">{m.peran}</td>
-                      <td className="py-2.5 px-3 text-slate-700">{m.tugas}</td>
-                      <td className="py-2.5 px-3 text-slate-600">{m.kontak || '–'}</td>
-                      {isAdmin && (
-                        <td className="py-2.5 px-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button type="button" onClick={() => openEditTim(m)} className={btnAltSm}>
-                              Ubah
-                            </button>
-                            <button type="button" onClick={() => setDeletingTim(m)} className={btnDangerSm}>
-                              Hapus
-                            </button>
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableScroll>
+            <>
+              <div className="md:hidden divide-y divide-slate-200 -mx-4">
+                {data.tim.map((m) => (
+                  <div key={m.id} className="px-4 py-3.5 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-semibold text-sm text-slate-900">{m.nama}</div>
+                        <div className="text-xs text-slate-600">{m.jabatan || '–'}</div>
+                      </div>
+                      <StatusTag label={m.peran || 'Anggota'} tone="info" />
+                    </div>
+                    {m.tugas && <p className="text-xs text-slate-700 leading-relaxed">{m.tugas}</p>}
+                    {m.kontak && <div className="text-xs text-slate-500">Kontak: {m.kontak}</div>}
+                    {isAdmin && (
+                      <div className="flex items-center gap-2 pt-1">
+                        <button type="button" onClick={() => openEditTim(m)} className={`${btnAltSm} flex-1`}>
+                          Ubah
+                        </button>
+                        <button type="button" onClick={() => setDeletingTim(m)} className={`${btnDangerSm} flex-1`}>
+                          Hapus
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block">
+                <TableScroll>
+                  <table className="w-full min-w-[640px] text-sm text-left">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                        <th className="py-2.5 px-3">Nama</th>
+                        <th className="py-2.5 px-3">Jabatan</th>
+                        <th className="py-2.5 px-3">Peran dalam Tim</th>
+                        <th className="py-2.5 px-3">Tugas Utama</th>
+                        <th className="py-2.5 px-3">Kontak</th>
+                        {isAdmin && <th className="py-2.5 px-3 text-right">Aksi</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {data.tim.map((m) => (
+                        <tr key={m.id}>
+                          <td className="py-2.5 px-3 font-semibold text-slate-900">{m.nama}</td>
+                          <td className="py-2.5 px-3 text-slate-700">{m.jabatan}</td>
+                          <td className="py-2.5 px-3 font-medium text-blue-900">{m.peran}</td>
+                          <td className="py-2.5 px-3 text-slate-700">{m.tugas}</td>
+                          <td className="py-2.5 px-3 text-slate-600">{m.kontak || '–'}</td>
+                          {isAdmin && (
+                            <td className="py-2.5 px-3 text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button type="button" onClick={() => openEditTim(m)} className={btnAltSm}>
+                                  Ubah
+                                </button>
+                                <button type="button" onClick={() => setDeletingTim(m)} className={btnDangerSm}>
+                                  Hapus
+                                </button>
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableScroll>
+              </div>
+            </>
           ) : (
-            <p className="text-sm text-slate-500 py-4 text-center">Belum ada anggota tim tercatat.</p>
+            <EmptyState title="Belum ada anggota tim tercatat" />
           )}
         </CardPanel>
       )}
 
       <CardPanel title="Dasar Hukum Rujukan">
-        <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-700">
+        <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-700 leading-relaxed">
           {DASAR_HUKUM_LIST.map((item) => (
             <li key={item}>{item}</li>
           ))}
         </ul>
-        <p className="text-xs text-slate-500 mt-3">
+        <p className="text-xs text-slate-500 mt-3 leading-relaxed">
           Catatan: Skala penilaian (1–3 / 1–4), ambang kategori, aturan saran prioritas, dan ambang status F7 pada aplikasi ini adalah parameter usulan Tim BKPSDM (bukan ketentuan baku LAN) yang dapat diubah oleh Admin melalui menu Pengaturan.
         </p>
       </CardPanel>
@@ -627,10 +721,10 @@ export function AlurView({
             </label>
             <textarea
               id="tm-tug"
-              rows={2}
+              rows={3}
               value={timForm.tugas}
               onChange={(e) => setTimForm({ ...timForm, tugas: e.target.value })}
-              className={inputCls}
+              className={textareaCls}
             />
           </div>
           <div className="sm:col-span-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">

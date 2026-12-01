@@ -4,12 +4,14 @@ import {
   BookOpen,
   Building2,
   CalendarClock,
+  ChevronRight,
   ClipboardCheck,
   FileCheck2,
   GraduationCap,
   HardDriveDownload,
   History,
   KeyRound,
+  Landmark,
   Layers,
   LayoutDashboard,
   LogOut,
@@ -93,13 +95,13 @@ function GroupedNavMenu({
   onSelect: (id: NavViewId) => void;
 }) {
   return (
-    <nav aria-label="Navigasi utama" className="space-y-3">
+    <nav aria-label="Navigasi utama" className="space-y-4">
       {NAV_GROUPS.map((grp) => {
         const groupItems = items.filter((item) => item.group === grp.id);
         if (groupItems.length === 0) return null;
         return (
           <div key={grp.id}>
-            <div className="px-2.5 pb-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+            <div className="px-2.5 pb-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
               {grp.title}
             </div>
             <div className="space-y-1">
@@ -112,9 +114,9 @@ function GroupedNavMenu({
                     type="button"
                     onClick={() => onSelect(item.id)}
                     aria-current={active ? 'page' : undefined}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 lg:py-2 rounded-lg text-sm font-medium text-left transition-colors ${
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 lg:py-2 min-h-[44px] lg:min-h-[38px] rounded-lg text-sm font-medium text-left transition-colors ${
                       active
-                        ? 'bg-blue-900 text-white font-semibold'
+                        ? 'bg-blue-900 text-white font-semibold shadow-xs'
                         : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
@@ -227,6 +229,16 @@ export default function App() {
     return NAV_ITEMS.filter((n) => isViewAllowed(n.id, role));
   }, [role, mustChangePassword]);
 
+  const currentNavItem = useMemo(
+    () => allowedNav.find((n) => n.id === view) || allowedNav[0] || NAV_ITEMS[0],
+    [allowedNav, view]
+  );
+
+  const currentGroupTitle = useMemo(
+    () => NAV_GROUPS.find((g) => g.id === currentNavItem?.group)?.title || 'Menu',
+    [currentNavItem]
+  );
+
   useEffect(() => {
     if (mustChangePassword) {
       if (view !== 'ganti-sandi') setView('ganti-sandi');
@@ -274,35 +286,40 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Header bar responsif + bilah notifikasi */}
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+      {/* Header bar tunggal & responsif */}
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-3 no-print">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Buka menu navigasi"
             aria-expanded={mobileMenuOpen}
-            className="lg:hidden p-2 -ml-1 rounded-lg text-slate-700 hover:bg-slate-100 shrink-0"
+            className="lg:hidden inline-flex items-center justify-center w-11 h-11 -ml-2 rounded-lg text-slate-700 hover:bg-slate-100 shrink-0"
           >
             <Menu className="w-5 h-5" />
           </button>
-          <span className="font-bold text-sm sm:text-base text-blue-950 tracking-tight truncate">
-            SIBAKO Dairi
-          </span>
-          <span className="hidden sm:inline text-xs text-slate-500 truncate">
-            Sistem Informasi Pengembangan Kompetensi · BKPSDM Kab. Dairi
-          </span>
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className="w-7 h-7 rounded-lg bg-blue-900 text-white flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              <Landmark className="w-4 h-4" />
+            </span>
+            <span className="font-bold text-base text-blue-950 tracking-tight truncate">
+              SIBAKO Dairi
+            </span>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <div className="relative">
             <button
               type="button"
               onClick={() => setNotifOpen((v) => !v)}
               aria-label={`Notifikasi (${notifications.length})`}
               aria-expanded={notifOpen}
-              className="relative inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold whitespace-nowrap min-h-[38px]"
+              className="relative inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 min-h-[44px] sm:min-h-[38px] rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold whitespace-nowrap"
             >
               <Bell className="w-4 h-4" />
               <span className="hidden sm:inline">Notifikasi</span>
@@ -320,15 +337,15 @@ export default function App() {
                   aria-hidden="true"
                   onClick={() => setNotifOpen(false)}
                 />
-                <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-auto sm:mt-2 w-[calc(100vw-1.5rem)] sm:w-96 bg-white border border-slate-200 rounded-xl shadow-xl p-3 z-40">
-                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200">
-                    <span className="text-xs font-bold text-slate-800 uppercase">
-                      Notifikasi Sistem ({notifications.length})
+                <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-16 sm:top-auto sm:mt-2 sm:w-96 bg-white border border-slate-200 rounded-xl shadow-xl p-3.5 z-40">
+                  <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-200">
+                    <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                      Notifikasi ({notifications.length})
                     </span>
                     <button
                       type="button"
                       onClick={() => setNotifOpen(false)}
-                      className="text-xs font-semibold text-slate-500 hover:text-slate-800 px-1.5 py-0.5"
+                      className="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2 py-1 min-h-[32px] rounded-md hover:bg-slate-100"
                     >
                       Tutup
                     </button>
@@ -340,7 +357,7 @@ export default function App() {
                           key={n.id}
                           type="button"
                           onClick={() => selectView(n.targetView)}
-                          className="w-full text-left p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50"
+                          className="w-full text-left p-3 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors"
                         >
                           <div
                             className={`text-xs font-bold ${
@@ -349,12 +366,12 @@ export default function App() {
                           >
                             {n.title}
                           </div>
-                          <div className="text-xs text-slate-600 mt-0.5">{n.detail}</div>
+                          <div className="text-xs text-slate-600 mt-1 leading-relaxed">{n.detail}</div>
                         </button>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-500 py-3 text-center">
+                    <p className="text-xs text-slate-500 py-4 text-center">
                       Tidak ada tahapan terlambat atau klarifikasi terbuka.
                     </p>
                   )}
@@ -363,9 +380,11 @@ export default function App() {
             )}
           </div>
 
-          <div className="hidden md:block text-right text-xs leading-tight px-2">
-            <div className="font-semibold text-slate-900">{data?.me.displayName || session.user.displayName}</div>
-            <div className="text-slate-500">
+          <div className="hidden md:block text-right text-xs leading-tight px-2 max-w-[220px]">
+            <div className="font-semibold text-slate-900 truncate">
+              {data?.me.displayName || session.user.displayName}
+            </div>
+            <div className="text-slate-500 truncate">
               {ROLE_LABELS[role]}
               {data?.me.opd ? ` · ${data.me.opd}` : data?.me.nip ? ` · ${data.me.nip}` : ''}
             </div>
@@ -381,7 +400,7 @@ export default function App() {
               setMobileMenuOpen(false);
               notify('Anda telah keluar dan sesi dihentikan.');
             }}
-            className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold whitespace-nowrap min-h-[38px]"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 min-h-[44px] sm:min-h-[38px] rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold whitespace-nowrap"
           >
             <LogOut className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
             <span className="hidden sm:inline">Keluar</span>
@@ -389,7 +408,24 @@ export default function App() {
         </div>
       </header>
 
-      {/* Laci menu ponsel (< lg) */}
+      {/* Penunjuk modul aktif pada layar ponsel & tablet (non-sticky agar tidak memakan tinggi layar) */}
+      <div className="lg:hidden bg-white border-b border-slate-200 px-3.5 sm:px-6 py-2 flex items-center justify-between gap-2 no-print">
+        <div className="flex items-center gap-1.5 text-xs text-slate-600 min-w-0">
+          <span className="text-slate-400 truncate">{currentGroupTitle}</span>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span className="font-semibold text-slate-900 truncate">{currentNavItem?.label}</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(true)}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[38px] rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-blue-900 hover:bg-slate-100 whitespace-nowrap shrink-0"
+        >
+          <Menu className="w-3.5 h-3.5" />
+          Pilih Modul
+        </button>
+      </div>
+
+      {/* Laci menu ponsel & tablet (< lg) */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex no-print" role="dialog" aria-modal="true" aria-label="Menu Modul">
           <div
@@ -397,25 +433,25 @@ export default function App() {
             aria-hidden="true"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 w-[84vw] max-w-[300px] bg-white h-full shadow-2xl flex flex-col">
+          <aside className="relative z-10 w-[86vw] max-w-[310px] bg-white h-full shadow-2xl flex flex-col">
             <div className="px-4 h-14 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
-              <div>
-                <div className="text-sm font-bold text-blue-950">SIBAKO Dairi</div>
-                <div className="text-[11px] text-slate-500">Sistem Informasi Pengembangan Kompetensi</div>
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-blue-950 truncate">SIBAKO Dairi</div>
+                <div className="text-[11px] text-slate-500 truncate">BKPSDM Kabupaten Dairi</div>
               </div>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Tutup menu navigasi"
-                className="p-2 -mr-1 rounded-lg text-slate-500 hover:bg-slate-100"
+                className="inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-3">
               <GroupedNavMenu items={allowedNav} activeView={view} onSelect={selectView} />
             </div>
-            <div className="p-3 border-t border-slate-200 bg-slate-50 text-xs text-slate-600 space-y-1 shrink-0">
+            <div className="p-3.5 pb-safe border-t border-slate-200 bg-slate-50 text-xs text-slate-600 space-y-1 shrink-0">
               <div className="font-semibold text-slate-900 truncate">
                 {data?.me.displayName || session.user.displayName}
               </div>
@@ -427,47 +463,15 @@ export default function App() {
         </div>
       )}
 
-      {/* Bilah tab cepat pada layar kecil */}
-      <nav
-        aria-label="Navigasi cepat ponsel"
-        className="lg:hidden bg-white border-b border-slate-200 px-3 py-2 flex gap-1.5 overflow-x-auto no-scrollbar no-print"
-      >
-        {allowedNav.map((item) => {
-          const active = view === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => selectView(item.id)}
-              aria-current={active ? 'page' : undefined}
-              className={`px-3 py-1.5 min-h-[36px] rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
-                active
-                  ? 'bg-blue-900 text-white'
-                  : 'text-slate-700 bg-slate-100 hover:bg-slate-200'
-              }`}
-            >
-              {item.stage && (
-                <span
-                  className={`font-mono text-[10px] px-1 py-0.5 rounded ${
-                    active ? 'bg-blue-800 text-blue-100' : 'bg-slate-200 text-slate-600'
-                  }`}
-                >
-                  {item.stage}
-                </span>
-              )}
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-
-      <div className="max-w-[1400px] mx-auto px-3.5 sm:px-6 py-4 sm:py-5 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-6 items-start">
-        <aside className="hidden lg:block sticky top-20 bg-white border border-slate-200 rounded-xl shadow-xs p-3 no-print">
-          <div className="px-2.5 pb-2.5 mb-2 border-b border-slate-200">
+      <div className="flex-1 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-6 items-start">
+        <aside className="hidden lg:flex lg:flex-col sticky top-20 max-h-[calc(100vh-6rem)] bg-white border border-slate-200 rounded-xl shadow-xs p-3 no-print">
+          <div className="px-2.5 pb-2.5 mb-2 border-b border-slate-200 shrink-0">
             <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Menu Modul</div>
           </div>
-          <GroupedNavMenu items={allowedNav} activeView={view} onSelect={selectView} />
-          <div className="mt-4 pt-3 border-t border-slate-200 px-2.5 text-xs text-slate-600 space-y-1">
+          <div className="flex-1 overflow-y-auto pr-0.5">
+            <GroupedNavMenu items={allowedNav} activeView={view} onSelect={selectView} />
+          </div>
+          <div className="mt-3 pt-3 border-t border-slate-200 px-2.5 text-xs text-slate-600 space-y-1 shrink-0">
             <div className="font-semibold text-slate-900 truncate">
               {data?.me.displayName || session.user.displayName}
             </div>
@@ -509,7 +513,7 @@ export default function App() {
                 <DasborView
                   data={data}
                   notifications={notifications}
-                  onNavigate={setView}
+                  onNavigate={selectView}
                   onClearDemo={async () => {
                     const res = await dataProvider.clearDemoData();
                     await refreshData();
@@ -738,11 +742,15 @@ export default function App() {
         </main>
       </div>
 
+      <footer className="border-t border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-500 no-print">
+        SIBAKO Dairi · BKPSDM Kabupaten Dairi · Pengembangan Kompetensi ASN
+      </footer>
+
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium max-w-[90vw]"
+          className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium max-w-[calc(100vw-2rem)] text-center"
         >
           {toast}
         </div>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyRound, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react';
 import { CardPanel, NoticeBox, PageHeader, btnPrimary, inputCls } from '../components/Ui.js';
 import { dataProvider } from '../services/dataProvider.js';
 import type { AkunItem } from '../types/simKompetensi.js';
@@ -18,6 +18,9 @@ export function GantiSandiView({
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCur, setShowCur] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConf, setShowConf] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -84,63 +87,93 @@ export function GantiSandiView({
           )}
 
           <div>
-            <label htmlFor="gs-cur" className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="gs-cur" className="block text-xs font-semibold text-slate-700 mb-1.5">
               {forced ? 'Kata Sandi Sementara Saat Ini *' : 'Kata Sandi Saat Ini *'}
             </label>
-            <input
-              id="gs-cur"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Masukkan kata sandi saat ini"
-              className={inputCls}
-            />
+            <div className="relative">
+              <input
+                id="gs-cur"
+                type={showCur ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Masukkan kata sandi saat ini"
+                className={`${inputCls} pr-11`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowCur((v) => !v)}
+                aria-label={showCur ? 'Sembunyikan kata sandi saat ini' : 'Tampilkan kata sandi saat ini'}
+                className="absolute right-0 top-0 h-full w-11 inline-flex items-center justify-center text-slate-500 hover:text-slate-800 rounded-r-lg"
+              >
+                {showCur ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
           <div>
-            <label htmlFor="gs-new" className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="gs-new" className="block text-xs font-semibold text-slate-700 mb-1.5">
               Kata Sandi Baru (minimal 10 karakter) *
             </label>
-            <input
-              id="gs-new"
-              type="password"
-              required
-              minLength={10}
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Minimal 10 karakter"
-              className={inputCls}
-            />
+            <div className="relative">
+              <input
+                id="gs-new"
+                type={showNew ? 'text' : 'password'}
+                required
+                minLength={10}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Minimal 10 karakter"
+                className={`${inputCls} pr-11`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowNew((v) => !v)}
+                aria-label={showNew ? 'Sembunyikan kata sandi baru' : 'Tampilkan kata sandi baru'}
+                className="absolute right-0 top-0 h-full w-11 inline-flex items-center justify-center text-slate-500 hover:text-slate-800 rounded-r-lg"
+              >
+                {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
           <div>
-            <label htmlFor="gs-conf" className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="gs-conf" className="block text-xs font-semibold text-slate-700 mb-1.5">
               Ulangi Kata Sandi Baru *
             </label>
-            <input
-              id="gs-conf"
-              type="password"
-              required
-              minLength={10}
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Ketik ulang kata sandi baru"
-              className={inputCls}
-            />
+            <div className="relative">
+              <input
+                id="gs-conf"
+                type={showConf ? 'text' : 'password'}
+                required
+                minLength={10}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Ketik ulang kata sandi baru"
+                className={`${inputCls} pr-11`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowConf((v) => !v)}
+                aria-label={showConf ? 'Sembunyikan konfirmasi sandi' : 'Tampilkan konfirmasi sandi'}
+                className="absolute right-0 top-0 h-full w-11 inline-flex items-center justify-center text-slate-500 hover:text-slate-800 rounded-r-lg"
+              >
+                {showConf ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
-          <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600 flex items-start gap-2">
+          <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600 flex items-start gap-2.5 leading-relaxed">
             <ShieldCheck className="w-4 h-4 text-blue-800 shrink-0 mt-0.5" />
             <span>
               Gunakan kombinasi huruf besar, huruf kecil, angka, dan simbol yang mudah Anda ingat tetapi sulit ditebak.
             </span>
           </div>
 
-          <div className="flex justify-end pt-1">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end pt-1">
             <button type="submit" disabled={busy} className={btnPrimary}>
               <KeyRound className="w-4 h-4" />
               {busy ? 'Menyimpan...' : 'Simpan Kata Sandi Baru'}

@@ -4,6 +4,7 @@ import {
   AttachmentList,
   CardPanel,
   ConfirmModal,
+  EmptyState,
   ModalDialog,
   NoticeBox,
   PageHeader,
@@ -16,6 +17,7 @@ import {
   inputCls,
   safeHttpUrl,
   selectCls,
+  textareaCls,
 } from '../components/Ui.js';
 import type { AttachmentMeta, DokItem, ForumItem, ScopedDataset } from '../types/simKompetensi.js';
 import { exportPaketForumPdf } from '../utils/pdfExport.js';
@@ -236,74 +238,131 @@ export function ForumView({
         </NoticeBox>
 
         {sortedForums.length > 0 ? (
-          <TableScroll>
-            <table className="w-full min-w-[760px] text-sm text-left tabular-nums">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                  <th className="py-2.5 px-3">Jenis Forum</th>
-                  <th className="py-2.5 px-3">Tanggal & Waktu</th>
-                  <th className="py-2.5 px-3">Tempat</th>
-                  <th className="py-2.5 px-3">Agenda</th>
-                  <th className="py-2.5 px-3 text-right">Hadir</th>
-                  <th className="py-2.5 px-3 text-right">Keputusan</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {sortedForums.map((f) => {
-                  const hadirCount = String(f.hadir || '')
-                    .split('\n')
-                    .filter((s) => s.trim()).length;
-                  const kepCount = String(f.keputusan || '')
-                    .split('\n')
-                    .filter((s) => s.trim()).length;
-                  return (
-                    <tr key={f.id} className="hover:bg-slate-50">
-                      <td className="py-2.5 px-3 font-semibold text-slate-900">{f.jenis}</td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <div>{f.tanggal || '–'}</div>
-                        <div className="text-xs text-slate-500">{f.waktu || ''}</div>
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-700">{f.tempat || '–'}</td>
-                      <td className="py-2.5 px-3 text-slate-700 max-w-xs whitespace-pre-line text-xs">
-                        {f.agenda || '–'}
-                      </td>
-                      <td className="py-2.5 px-3 text-right">{hadirCount}</td>
-                      <td className="py-2.5 px-3 text-right">{kepCount}</td>
-                      <td className="py-2.5 px-3">
-                        <StatusTag label={f.status || 'Direncanakan'} />
-                      </td>
-                      <td className="py-2.5 px-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => exportPaketForumPdf(f, Boolean(f.demo))}
-                            className={btnAltSm}
-                          >
-                            <FileDown className="w-3.5 h-3.5" />
-                            Paket PDF
-                          </button>
-                          {isAdmin && (
-                            <>
-                              <button type="button" onClick={() => openEditForum(f)} className={btnAltSm}>
-                                Ubah
-                              </button>
-                              <button type="button" onClick={() => setDeletingForum(f)} className={btnDangerSm}>
-                                Hapus
-                              </button>
-                            </>
-                          )}
+          <>
+            <div className="md:hidden divide-y divide-slate-200 -mx-4">
+              {sortedForums.map((f) => {
+                const hadirCount = String(f.hadir || '')
+                  .split('\n')
+                  .filter((s) => s.trim()).length;
+                const kepCount = String(f.keputusan || '')
+                  .split('\n')
+                  .filter((s) => s.trim()).length;
+                return (
+                  <div key={f.id} className="px-4 py-3.5 space-y-2.5 tabular-nums">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-sm text-slate-900">{f.jenis}</div>
+                        <div className="text-xs text-slate-500 mt-0.5">
+                          {[f.tanggal || 'Tanggal belum diatur', f.waktu, f.tempat].filter(Boolean).join(' · ')}
                         </div>
-                      </td>
+                      </div>
+                      <StatusTag label={f.status || 'Direncanakan'} />
+                    </div>
+                    {f.agenda && (
+                      <div className="text-xs text-slate-700 whitespace-pre-line bg-slate-50 rounded-lg px-3 py-2">
+                        {f.agenda}
+                      </div>
+                    )}
+                    <div className="flex items-center gap-4 text-xs text-slate-600">
+                      <span>Hadir: <strong className="text-slate-900">{hadirCount}</strong></span>
+                      <span>Keputusan: <strong className="text-slate-900">{kepCount}</strong></span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => exportPaketForumPdf(f, Boolean(f.demo))}
+                        className={`${btnAltSm} flex-1`}
+                      >
+                        <FileDown className="w-3.5 h-3.5" />
+                        Paket PDF
+                      </button>
+                      {isAdmin && (
+                        <>
+                          <button type="button" onClick={() => openEditForum(f)} className={`${btnAltSm} flex-1`}>
+                            Ubah
+                          </button>
+                          <button type="button" onClick={() => setDeletingForum(f)} className={`${btnDangerSm} flex-1`}>
+                            Hapus
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:block">
+              <TableScroll>
+                <table className="w-full min-w-[760px] text-sm text-left tabular-nums">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                      <th className="py-2.5 px-3">Jenis Forum</th>
+                      <th className="py-2.5 px-3">Tanggal & Waktu</th>
+                      <th className="py-2.5 px-3">Tempat</th>
+                      <th className="py-2.5 px-3">Agenda</th>
+                      <th className="py-2.5 px-3 text-right">Hadir</th>
+                      <th className="py-2.5 px-3 text-right">Keputusan</th>
+                      <th className="py-2.5 px-3">Status</th>
+                      <th className="py-2.5 px-3 text-right">Aksi</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </TableScroll>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {sortedForums.map((f) => {
+                      const hadirCount = String(f.hadir || '')
+                        .split('\n')
+                        .filter((s) => s.trim()).length;
+                      const kepCount = String(f.keputusan || '')
+                        .split('\n')
+                        .filter((s) => s.trim()).length;
+                      return (
+                        <tr key={f.id} className="hover:bg-slate-50">
+                          <td className="py-2.5 px-3 font-semibold text-slate-900">{f.jenis}</td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <div>{f.tanggal || '–'}</div>
+                            <div className="text-xs text-slate-500">{f.waktu || ''}</div>
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-700">{f.tempat || '–'}</td>
+                          <td className="py-2.5 px-3 text-slate-700 max-w-xs whitespace-pre-line text-xs">
+                            {f.agenda || '–'}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">{hadirCount}</td>
+                          <td className="py-2.5 px-3 text-right">{kepCount}</td>
+                          <td className="py-2.5 px-3">
+                            <StatusTag label={f.status || 'Direncanakan'} />
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => exportPaketForumPdf(f, Boolean(f.demo))}
+                                className={btnAltSm}
+                              >
+                                <FileDown className="w-3.5 h-3.5" />
+                                Paket PDF
+                              </button>
+                              {isAdmin && (
+                                <>
+                                  <button type="button" onClick={() => openEditForum(f)} className={btnAltSm}>
+                                    Ubah
+                                  </button>
+                                  <button type="button" onClick={() => setDeletingForum(f)} className={btnDangerSm}>
+                                    Hapus
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </TableScroll>
+            </div>
+          </>
         ) : (
-          <p className="text-sm text-slate-500 py-4 text-center">Belum ada jadwal forum.</p>
+          <EmptyState title="Belum ada jadwal forum" />
         )}
       </CardPanel>
 
@@ -334,88 +393,155 @@ export function ForumView({
         )}
 
         {data.dok.length > 0 ? (
-          <TableScroll>
-            <table className="w-full min-w-[740px] text-sm text-left tabular-nums">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                  <th className="py-2.5 px-3">Nama Dokumen</th>
-                  <th className="py-2.5 px-3">Jenis</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Nomor & Tanggal</th>
-                  <th className="py-2.5 px-3">Lampiran Berkas</th>
-                  <th className="py-2.5 px-3">Catatan</th>
-                  {isAdmin && <th className="py-2.5 px-3 text-right">Aksi</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {data.dok.map((d) => {
-                  const atts = data.attachments.filter((a) => a.targetType === 'dok' && a.targetId === d.id);
-                  const directUrl = safeHttpUrl(d.tautanBukti);
-                  return (
-                    <tr key={d.id} className="hover:bg-slate-50">
-                      <td className="py-2.5 px-3 font-semibold text-slate-900">{d.nama}</td>
-                      <td className="py-2.5 px-3 text-slate-700">{d.jenis}</td>
-                      <td className="py-2.5 px-3">
-                        <StatusTag label={d.status || 'Belum'} />
-                      </td>
-                      <td className="py-2.5 px-3 text-xs text-slate-700 whitespace-nowrap">
-                        <div>{d.nomor || '–'}</div>
-                        <div className="text-slate-500">{d.tanggal || ''}</div>
-                      </td>
-                      <td className="py-2.5 px-3 space-y-1.5">
-                        {directUrl && (
-                          <a
-                            href={directUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title={d.keteranganBukti || directUrl}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-xs font-medium text-blue-800 hover:underline max-w-[190px]"
-                          >
-                            <Link2 className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{d.keteranganBukti || 'Tautan Bukti'}</span>
-                            <ExternalLink className="w-3 h-3 shrink-0 opacity-70" />
-                          </a>
-                        )}
-                        <AttachmentList
-                          attachments={atts}
-                          canUpload={isAdmin}
-                          canDelete={isAdmin}
-                          uploading={uploadingDokId === d.id}
-                          onUpload={async (file) => {
-                            setUploadingDokId(d.id);
-                            try {
-                              await onUploadAttachment('dok', d.id, file);
-                            } finally {
-                              setUploadingDokId(null);
-                            }
-                          }}
-                          onAddLink={(payload) => onAddEvidenceLink('dok', d.id, payload)}
-                          onDownload={onDownloadAttachment}
-                          onDelete={onDeleteAttachment}
-                          onError={onNotify}
-                        />
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-600 text-xs">{d.catatan || '–'}</td>
-                      {isAdmin && (
-                        <td className="py-2.5 px-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button type="button" onClick={() => openEditDok(d)} className={btnAltSm}>
-                              Ubah
-                            </button>
-                            <button type="button" onClick={() => setDeletingDok(d)} className={btnDangerSm}>
-                              Hapus
-                            </button>
-                          </div>
-                        </td>
+          <>
+            <div className="md:hidden divide-y divide-slate-200 -mx-4">
+              {data.dok.map((d) => {
+                const atts = data.attachments.filter((a) => a.targetType === 'dok' && a.targetId === d.id);
+                const directUrl = safeHttpUrl(d.tautanBukti);
+                return (
+                  <div key={d.id} className="px-4 py-3.5 space-y-2.5 tabular-nums">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-sm text-slate-900">{d.nama}</div>
+                        <div className="text-xs text-slate-500 mt-0.5">
+                          {d.jenis} {d.nomor ? `· No. ${d.nomor}` : ''} {d.tanggal ? `· ${d.tanggal}` : ''}
+                        </div>
+                      </div>
+                      <StatusTag label={d.status || 'Belum'} />
+                    </div>
+                    {d.catatan && <p className="text-xs text-slate-600">{d.catatan}</p>}
+                    <div className="space-y-1.5">
+                      {directUrl && (
+                        <a
+                          href={directUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[38px] rounded-lg bg-blue-50 border border-blue-200 text-xs font-medium text-blue-800 hover:underline max-w-full"
+                        >
+                          <Link2 className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{d.keteranganBukti || 'Tautan Bukti'}</span>
+                          <ExternalLink className="w-3 h-3 shrink-0 opacity-70" />
+                        </a>
                       )}
+                      <AttachmentList
+                        attachments={atts}
+                        canUpload={isAdmin}
+                        canDelete={isAdmin}
+                        uploading={uploadingDokId === d.id}
+                        onUpload={async (file) => {
+                          setUploadingDokId(d.id);
+                          try {
+                            await onUploadAttachment('dok', d.id, file);
+                          } finally {
+                            setUploadingDokId(null);
+                          }
+                        }}
+                        onAddLink={(payload) => onAddEvidenceLink('dok', d.id, payload)}
+                        onDownload={onDownloadAttachment}
+                        onDelete={onDeleteAttachment}
+                        onError={onNotify}
+                      />
+                    </div>
+                    {isAdmin && (
+                      <div className="flex items-center gap-2 pt-0.5">
+                        <button type="button" onClick={() => openEditDok(d)} className={`${btnAltSm} flex-1`}>
+                          Ubah
+                        </button>
+                        <button type="button" onClick={() => setDeletingDok(d)} className={`${btnDangerSm} flex-1`}>
+                          Hapus
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:block">
+              <TableScroll>
+                <table className="w-full min-w-[740px] text-sm text-left tabular-nums">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                      <th className="py-2.5 px-3">Nama Dokumen</th>
+                      <th className="py-2.5 px-3">Jenis</th>
+                      <th className="py-2.5 px-3">Status</th>
+                      <th className="py-2.5 px-3">Nomor & Tanggal</th>
+                      <th className="py-2.5 px-3">Lampiran Berkas</th>
+                      <th className="py-2.5 px-3">Catatan</th>
+                      {isAdmin && <th className="py-2.5 px-3 text-right">Aksi</th>}
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </TableScroll>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {data.dok.map((d) => {
+                      const atts = data.attachments.filter((a) => a.targetType === 'dok' && a.targetId === d.id);
+                      const directUrl = safeHttpUrl(d.tautanBukti);
+                      return (
+                        <tr key={d.id} className="hover:bg-slate-50">
+                          <td className="py-2.5 px-3 font-semibold text-slate-900">{d.nama}</td>
+                          <td className="py-2.5 px-3 text-slate-700">{d.jenis}</td>
+                          <td className="py-2.5 px-3">
+                            <StatusTag label={d.status || 'Belum'} />
+                          </td>
+                          <td className="py-2.5 px-3 text-xs text-slate-700 whitespace-nowrap">
+                            <div>{d.nomor || '–'}</div>
+                            <div className="text-slate-500">{d.tanggal || ''}</div>
+                          </td>
+                          <td className="py-2.5 px-3 space-y-1.5">
+                            {directUrl && (
+                              <a
+                                href={directUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={d.keteranganBukti || directUrl}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-xs font-medium text-blue-800 hover:underline max-w-[190px]"
+                              >
+                                <Link2 className="w-3 h-3 shrink-0" />
+                                <span className="truncate">{d.keteranganBukti || 'Tautan Bukti'}</span>
+                                <ExternalLink className="w-3 h-3 shrink-0 opacity-70" />
+                              </a>
+                            )}
+                            <AttachmentList
+                              attachments={atts}
+                              canUpload={isAdmin}
+                              canDelete={isAdmin}
+                              uploading={uploadingDokId === d.id}
+                              onUpload={async (file) => {
+                                setUploadingDokId(d.id);
+                                try {
+                                  await onUploadAttachment('dok', d.id, file);
+                                } finally {
+                                  setUploadingDokId(null);
+                                }
+                              }}
+                              onAddLink={(payload) => onAddEvidenceLink('dok', d.id, payload)}
+                              onDownload={onDownloadAttachment}
+                              onDelete={onDeleteAttachment}
+                              onError={onNotify}
+                            />
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-600 text-xs">{d.catatan || '–'}</td>
+                          {isAdmin && (
+                            <td className="py-2.5 px-3 text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button type="button" onClick={() => openEditDok(d)} className={btnAltSm}>
+                                  Ubah
+                                </button>
+                                <button type="button" onClick={() => setDeletingDok(d)} className={btnDangerSm}>
+                                  Hapus
+                                </button>
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </TableScroll>
+            </div>
+          </>
         ) : (
-          <p className="text-sm text-slate-500 py-4 text-center">Belum ada dokumen tercatat.</p>
+          <EmptyState title="Belum ada dokumen tercatat" />
         )}
       </CardPanel>
 
@@ -502,7 +628,7 @@ export function ForumView({
               rows={2}
               value={forumForm.agenda}
               onChange={(e) => setForumForm({ ...forumForm, agenda: e.target.value })}
-              className={inputCls}
+              className={textareaCls}
             />
           </div>
           <div className="sm:col-span-2">
@@ -514,7 +640,7 @@ export function ForumView({
               rows={2}
               value={forumForm.undangan}
               onChange={(e) => setForumForm({ ...forumForm, undangan: e.target.value })}
-              className={inputCls}
+              className={textareaCls}
             />
           </div>
           <div className="sm:col-span-2">
@@ -526,7 +652,7 @@ export function ForumView({
               rows={2}
               value={forumForm.hadir}
               onChange={(e) => setForumForm({ ...forumForm, hadir: e.target.value })}
-              className={inputCls}
+              className={textareaCls}
             />
           </div>
           <div className="sm:col-span-2">
@@ -538,7 +664,7 @@ export function ForumView({
               rows={2}
               value={forumForm.keputusan}
               onChange={(e) => setForumForm({ ...forumForm, keputusan: e.target.value })}
-              className={inputCls}
+              className={textareaCls}
             />
           </div>
           <div className="sm:col-span-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
@@ -665,7 +791,7 @@ export function ForumView({
               rows={2}
               value={dokForm.catatan}
               onChange={(e) => setDokForm({ ...dokForm, catatan: e.target.value })}
-              className={inputCls}
+              className={textareaCls}
             />
           </div>
           <div className="sm:col-span-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">

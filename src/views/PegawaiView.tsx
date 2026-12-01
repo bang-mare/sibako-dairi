@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FileSpreadsheet, Plus, Upload } from 'lucide-react';
 import {
+  ActionMenu,
   CardPanel,
   ConfirmModal,
+  EmptyState,
   ModalDialog,
   NoticeBox,
   PageHeader,
   PaginationBar,
+  StatusTag,
   TableScroll,
   btnAltSm,
   btnDangerSm,
@@ -14,6 +17,7 @@ import {
   btnSecondary,
   inputCls,
   selectCls,
+  type ActionMenuItem,
 } from '../components/Ui.js';
 import { dataProvider } from '../services/dataProvider.js';
 import type { PegawaiItem, ScopedDataset } from '../types/simKompetensi.js';
@@ -316,6 +320,36 @@ export function PegawaiView({
 
   const blockedByNewOpd = Boolean(preview && preview.newOpds.length > 0 && role !== 'admin');
 
+  const menuItems: ActionMenuItem[] = [
+    ...(canEdit
+      ? [
+          {
+            label: 'Impor Excel (.xlsx)',
+            icon: <Upload className="w-4 h-4" />,
+            onClick: () => fileInputRef.current?.click(),
+          },
+          {
+            label: 'Unduh Template (.xlsx)',
+            icon: <FileSpreadsheet className="w-4 h-4" />,
+            onClick: () => downloadPegawaiTemplateXlsx(opdOptions),
+          },
+        ]
+      : []),
+    {
+      label: 'Ekspor CSV',
+      icon: <Download className="w-4 h-4" />,
+      disabled: exporting,
+      dividerBefore: canEdit,
+      onClick: () => handleExportAll('csv'),
+    },
+    {
+      label: 'Ekspor Excel (.xlsx)',
+      icon: <Download className="w-4 h-4" />,
+      disabled: exporting,
+      onClick: () => handleExportAll('xlsx'),
+    },
+  ];
+
   return (
     <div>
       <PageHeader
@@ -326,47 +360,12 @@ export function PegawaiView({
         actions={
           <>
             {canEdit && (
-              <>
-                <button type="button" onClick={openAdd} className={btnPrimary}>
-                  <Plus className="w-4 h-4" />
-                  Tambah pegawai
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className={btnSecondary}
-                >
-                  <Upload className="w-4 h-4" />
-                  Impor Excel (.xlsx)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => downloadPegawaiTemplateXlsx(opdOptions)}
-                  className={btnSecondary}
-                >
-                  <FileSpreadsheet className="w-4 h-4" />
-                  Template .xlsx
-                </button>
-              </>
+              <button type="button" onClick={openAdd} className={btnPrimary}>
+                <Plus className="w-4 h-4" />
+                Tambah pegawai
+              </button>
             )}
-            <button
-              type="button"
-              disabled={exporting}
-              onClick={() => handleExportAll('csv')}
-              className={btnSecondary}
-            >
-              <Download className="w-4 h-4" />
-              CSV
-            </button>
-            <button
-              type="button"
-              disabled={exporting}
-              onClick={() => handleExportAll('xlsx')}
-              className={btnSecondary}
-            >
-              <Download className="w-4 h-4" />
-              Excel (.xlsx)
-            </button>
+            <ActionMenu label="Impor & Ekspor" items={menuItems} />
           </>
         }
       />
@@ -384,8 +383,8 @@ export function PegawaiView({
       />
 
       <CardPanel>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
-          <div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mb-4">
+          <div className="sm:col-span-2 lg:col-span-1">
             <label htmlFor="peg-search" className="sr-only">
               Cari pegawai
             </label>
@@ -444,65 +443,119 @@ export function PegawaiView({
 
         {paged.length > 0 ? (
           <>
-            <TableScroll>
-              <table className="w-full min-w-[780px] text-sm text-left tabular-nums">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                    <th className="py-2.5 px-3">Nama</th>
-                    <th className="py-2.5 px-3">NIP / NIPPPK</th>
-                    <th className="py-2.5 px-3">OPD</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3">Jabatan</th>
-                    <th className="py-2.5 px-3">Pendidikan</th>
-                    <th className="py-2.5 px-3 text-right">JP tahun ini</th>
-                    <th className="py-2.5 px-3 text-right">JP kurang</th>
-                    {canEdit && <th className="py-2.5 px-3 text-right">Aksi</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {paged.map((p) => {
-                    const kurang = jpKurangPegawai(p, conf);
-                    const canRowEdit = role === 'admin' || (role === 'opd' && p.opd === data.me.opd);
-                    return (
-                      <tr key={p.id} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-3 font-semibold text-slate-900">{p.nama}</td>
-                        <td className="py-2.5 px-3 font-mono text-xs text-slate-700 whitespace-nowrap">{p.nip}</td>
-                        <td className="py-2.5 px-3 text-slate-700">{p.opd}</td>
-                        <td className="py-2.5 px-3 font-medium">{p.status}</td>
-                        <td className="py-2.5 px-3 text-slate-700">{p.jabatan || '–'}</td>
-                        <td className="py-2.5 px-3 text-slate-700">{p.pendidikan || '–'}</td>
-                        <td className="py-2.5 px-3 text-right">{fmtN(num(p.jpLalu))}</td>
-                        <td className="py-2.5 px-3 text-right font-semibold">
-                          {kurang !== null ? (
-                            <span className={kurang > 0 ? 'text-amber-700' : 'text-emerald-700'}>
-                              {fmtN(kurang)}
-                            </span>
-                          ) : (
-                            <span className="text-slate-400" title="Batas PPPK belum ditetapkan pada Pengaturan">
-                              –
-                            </span>
-                          )}
-                        </td>
-                        {canEdit && (
-                          <td className="py-2.5 px-3 text-right">
-                            {canRowEdit && (
-                              <div className="inline-flex items-center gap-1.5">
-                                <button type="button" onClick={() => openEdit(p)} className={btnAltSm}>
-                                  Ubah
-                                </button>
-                                <button type="button" onClick={() => setDeleting(p)} className={btnDangerSm}>
-                                  Hapus
-                                </button>
-                              </div>
+            <div className="md:hidden divide-y divide-slate-200 -mx-4">
+              {paged.map((p) => {
+                const kurang = jpKurangPegawai(p, conf);
+                const canRowEdit = role === 'admin' || (role === 'opd' && p.opd === data.me.opd);
+                return (
+                  <div key={p.id} className="px-4 py-3.5 space-y-2 tabular-nums">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-sm text-slate-900">{p.nama}</div>
+                        <div className="font-mono text-xs text-slate-500 mt-0.5">{p.nip}</div>
+                      </div>
+                      <StatusTag label={p.status} tone={p.status === 'PNS' ? 'info' : 'neutral'} />
+                    </div>
+                    <div className="text-xs text-slate-700">
+                      <div className="font-medium text-slate-800">{p.opd}</div>
+                      {(p.jabatan || p.pendidikan) && (
+                        <div className="text-slate-500 mt-0.5">
+                          {[p.jabatan, p.pendidikan].filter(Boolean).join(' · ')}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 bg-slate-50 rounded-lg px-3 py-2 text-xs">
+                      <div>
+                        <span className="text-slate-500">JP tahun ini: </span>
+                        <strong className="text-slate-900">{fmtN(num(p.jpLalu))} JP</strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Kurang: </span>
+                        {kurang !== null ? (
+                          <strong className={kurang > 0 ? 'text-amber-700' : 'text-emerald-700'}>
+                            {fmtN(kurang)} JP
+                          </strong>
+                        ) : (
+                          <span className="text-slate-400">–</span>
+                        )}
+                      </div>
+                    </div>
+                    {canEdit && canRowEdit && (
+                      <div className="flex items-center gap-2 pt-0.5">
+                        <button type="button" onClick={() => openEdit(p)} className={`${btnAltSm} flex-1`}>
+                          Ubah
+                        </button>
+                        <button type="button" onClick={() => setDeleting(p)} className={`${btnDangerSm} flex-1`}>
+                          Hapus
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:block">
+              <TableScroll>
+                <table className="w-full min-w-[780px] text-sm text-left tabular-nums">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                      <th className="py-2.5 px-3">Nama</th>
+                      <th className="py-2.5 px-3">NIP / NIPPPK</th>
+                      <th className="py-2.5 px-3">OPD</th>
+                      <th className="py-2.5 px-3">Status</th>
+                      <th className="py-2.5 px-3">Jabatan</th>
+                      <th className="py-2.5 px-3">Pendidikan</th>
+                      <th className="py-2.5 px-3 text-right">JP tahun ini</th>
+                      <th className="py-2.5 px-3 text-right">JP kurang</th>
+                      {canEdit && <th className="py-2.5 px-3 text-right">Aksi</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {paged.map((p) => {
+                      const kurang = jpKurangPegawai(p, conf);
+                      const canRowEdit = role === 'admin' || (role === 'opd' && p.opd === data.me.opd);
+                      return (
+                        <tr key={p.id} className="hover:bg-slate-50">
+                          <td className="py-2.5 px-3 font-semibold text-slate-900">{p.nama}</td>
+                          <td className="py-2.5 px-3 font-mono text-xs text-slate-700 whitespace-nowrap">{p.nip}</td>
+                          <td className="py-2.5 px-3 text-slate-700">{p.opd}</td>
+                          <td className="py-2.5 px-3 font-medium">{p.status}</td>
+                          <td className="py-2.5 px-3 text-slate-700">{p.jabatan || '–'}</td>
+                          <td className="py-2.5 px-3 text-slate-700">{p.pendidikan || '–'}</td>
+                          <td className="py-2.5 px-3 text-right">{fmtN(num(p.jpLalu))}</td>
+                          <td className="py-2.5 px-3 text-right font-semibold">
+                            {kurang !== null ? (
+                              <span className={kurang > 0 ? 'text-amber-700' : 'text-emerald-700'}>
+                                {fmtN(kurang)}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400" title="Batas PPPK belum ditetapkan pada Pengaturan">
+                                –
+                              </span>
                             )}
                           </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </TableScroll>
+                          {canEdit && (
+                            <td className="py-2.5 px-3 text-right">
+                              {canRowEdit && (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button type="button" onClick={() => openEdit(p)} className={btnAltSm}>
+                                    Ubah
+                                  </button>
+                                  <button type="button" onClick={() => setDeleting(p)} className={btnDangerSm}>
+                                    Hapus
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </TableScroll>
+            </div>
             <PaginationBar
               total={totalRows}
               page={safePage}
@@ -511,7 +564,7 @@ export function PegawaiView({
             />
           </>
         ) : (
-          <p className="text-sm text-slate-500 py-6 text-center">Belum ada data pegawai sesuai pencarian.</p>
+          <EmptyState title="Belum ada data pegawai sesuai pencarian" />
         )}
       </CardPanel>
 
@@ -681,12 +734,12 @@ export function PegawaiView({
                 )}
 
                 {preview.newOpds.length > 0 && role === 'admin' && (
-                  <label className="flex items-start gap-2.5 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-900 cursor-pointer">
+                  <label className="flex items-start gap-2.5 p-3 min-h-[44px] rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-900 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={addNewOpds}
                       onChange={(e) => setAddNewOpds(e.target.checked)}
-                      className="mt-1"
+                      className="mt-1 w-4 h-4 accent-blue-900 shrink-0"
                     />
                     <span>
                       Tambahkan otomatis <strong>{preview.newOpds.length}</strong> OPD yang belum terdaftar:{' '}

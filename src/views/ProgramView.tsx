@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Download, FileText, Plus, Sparkles } from 'lucide-react';
 import {
+  ActionMenu,
   CardPanel,
   ConfirmModal,
+  EmptyState,
   ModalDialog,
   NoticeBox,
   PageHeader,
@@ -14,6 +16,8 @@ import {
   btnSecondary,
   inputCls,
   selectCls,
+  textareaCls,
+  type ActionMenuItem,
 } from '../components/Ui.js';
 import type {
   JenisKompetensi,
@@ -243,6 +247,55 @@ export function ProgramView({
     return { tahun: conf.tahunAwal + idx, peserta, anggaran };
   });
 
+  const actionMenuItems: ActionMenuItem[] = [
+    ...(isAdmin && missingHigh.length > 0
+      ? [
+          {
+            label: `Buat dari ${missingHigh.length} prioritas Tinggi`,
+            icon: <Sparkles className="w-4 h-4" />,
+            disabled: busy,
+            onClick: handleGenerate,
+          },
+        ]
+      : []),
+    {
+      label: 'Ringkasan HCDP (PDF)',
+      icon: <FileText className="w-4 h-4" />,
+      dividerBefore: isAdmin && missingHigh.length > 0,
+      onClick: () =>
+        exportRingkasanHcdpPdf({
+          opd: data.opd,
+          pegawai: data.pegawai,
+          profil: data.profil,
+          f3Rows: f3.rows,
+          program: data.program,
+          idp: data.idp,
+          f8: data.f8,
+          f9: data.f9,
+          conf,
+          hasDemoData: data.aggregate.hasDemoData,
+          pegawaiTotal: data.pegawaiTotal ?? data.aggregate.pegawaiTotal,
+          pegawaiPns: data.aggregate.pegawaiPns,
+          pegawaiPppk: data.aggregate.pegawaiPppk,
+          profilTotal: data.profilTotal ?? data.profil.length,
+          idpTotal: data.idpTotal ?? data.aggregate.idpTotal,
+          idpDisetujui: data.aggregate.idpDisetujui,
+          idpJpRencana: data.aggregate.idpJpRencana,
+          idpJpRealisasi: data.aggregate.idpJpRealisasi,
+        }),
+    },
+    {
+      label: 'Ekspor CSV',
+      icon: <Download className="w-4 h-4" />,
+      onClick: () => exportCsvFile('program-hcdp.csv', exportHeads, exportRows()),
+    },
+    {
+      label: 'Ekspor Excel (.xlsx)',
+      icon: <Download className="w-4 h-4" />,
+      onClick: () => exportXlsxFile('program-hcdp.xlsx', 'Program HCDP', exportHeads, exportRows()),
+    },
+  ];
+
   return (
     <div>
       <PageHeader
@@ -256,57 +309,7 @@ export function ProgramView({
                 Tambah program
               </button>
             )}
-            {isAdmin && missingHigh.length > 0 && (
-              <button type="button" disabled={busy} onClick={handleGenerate} className={btnSecondary}>
-                <Sparkles className="w-4 h-4" />
-                Buat dari {missingHigh.length} prioritas Tinggi
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() =>
-                exportRingkasanHcdpPdf({
-                  opd: data.opd,
-                  pegawai: data.pegawai,
-                  profil: data.profil,
-                  f3Rows: f3.rows,
-                  program: data.program,
-                  idp: data.idp,
-                  f8: data.f8,
-                  f9: data.f9,
-                  conf,
-                  hasDemoData: data.aggregate.hasDemoData,
-                  pegawaiTotal: data.pegawaiTotal ?? data.aggregate.pegawaiTotal,
-                  pegawaiPns: data.aggregate.pegawaiPns,
-                  pegawaiPppk: data.aggregate.pegawaiPppk,
-                  profilTotal: data.profilTotal ?? data.profil.length,
-                  idpTotal: data.idpTotal ?? data.aggregate.idpTotal,
-                  idpDisetujui: data.aggregate.idpDisetujui,
-                  idpJpRencana: data.aggregate.idpJpRencana,
-                  idpJpRealisasi: data.aggregate.idpJpRealisasi,
-                })
-              }
-              className={btnSecondary}
-            >
-              <FileText className="w-4 h-4" />
-              Ringkasan HCDP (PDF)
-            </button>
-            <button
-              type="button"
-              onClick={() => exportCsvFile('program-hcdp.csv', exportHeads, exportRows())}
-              className={btnSecondary}
-            >
-              <Download className="w-4 h-4" />
-              CSV
-            </button>
-            <button
-              type="button"
-              onClick={() => exportXlsxFile('program-hcdp.xlsx', 'Program HCDP', exportHeads, exportRows())}
-              className={btnSecondary}
-            >
-              <Download className="w-4 h-4" />
-              Excel (.xlsx)
-            </button>
+            <ActionMenu label="Ekspor & Aksi" items={actionMenuItems} />
           </>
         }
       />
@@ -325,84 +328,139 @@ export function ProgramView({
 
       <CardPanel title="Daftar Program Pembelajaran HCDP">
         {data.program.length > 0 ? (
-          <TableScroll>
-            <table className="w-full min-w-[780px] text-sm text-left tabular-nums">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                  <th className="py-2.5 px-3">Program / Kebutuhan</th>
-                  <th className="py-2.5 px-3">Level</th>
-                  <th className="py-2.5 px-3">Metode & Jalur</th>
-                  <th className="py-2.5 px-3 text-right">Peserta 5 th</th>
-                  <th className="py-2.5 px-3 text-right">Biaya/peserta</th>
-                  <th className="py-2.5 px-3 text-right">Total anggaran</th>
-                  <th className="py-2.5 px-3">Verifikasi CLO</th>
-                  <th className="py-2.5 px-3">Penetapan</th>
-                  {canEdit && <th className="py-2.5 px-3 text-right">Aksi</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {data.program.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50">
-                    <td className="py-2.5 px-3">
-                      <div className="font-semibold text-slate-900">{p.kebutuhan}</div>
-                      <div className="text-xs text-slate-500">{p.jenis} · {p.sasaran || '–'}</div>
-                    </td>
-                    <td className="py-2.5 px-3">{p.level}</td>
-                    <td className="py-2.5 px-3">
-                      <div>{p.metode}</div>
-                      <div className="text-xs text-slate-500">{p.jalur}</div>
-                    </td>
-                    <td className="py-2.5 px-3 text-right">{fmtN(progTotalPeserta(p))}</td>
-                    <td className="py-2.5 px-3 text-right">{fmtRp(num(p.biaya))}</td>
-                    <td className="py-2.5 px-3 text-right font-semibold">{fmtRp(progTotalAnggaran(p))}</td>
-                    <td className="py-2.5 px-3">
-                      <StatusTag label={p.statusCLO || 'Belum diperiksa'} />
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <StatusTag label={p.statusTetap || 'Belum'} />
-                    </td>
-                    {canEdit && (
-                      <td className="py-2.5 px-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button type="button" onClick={() => openEdit(p)} className={btnAltSm}>
-                            {isPimpinan ? 'Verifikasi / Tetapkan' : 'Ubah'}
-                          </button>
-                          {isAdmin && (
-                            <button type="button" onClick={() => setDeleting(p)} className={btnDangerSm}>
-                              Hapus
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
+          <>
+            <div className="md:hidden divide-y divide-slate-200 -mx-4">
+              {data.program.map((p) => (
+                <div key={p.id} className="px-4 py-3.5 space-y-2.5 tabular-nums">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm text-slate-900">{p.kebutuhan}</div>
+                      <div className="text-xs text-slate-500 mt-0.5">
+                        {p.jenis} · Level {p.level}
+                        {p.sasaran ? ` · ${p.sasaran}` : ''}
+                      </div>
+                    </div>
+                    <StatusTag label={p.statusTetap || 'Belum'} />
+                  </div>
+                  <div className="text-xs text-slate-600">
+                    {p.metode} · {p.jalur}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-xs bg-slate-50 rounded-lg px-3 py-2">
+                    <div>
+                      <div className="text-slate-500">Peserta 5 th</div>
+                      <div className="font-bold text-slate-900">{fmtN(progTotalPeserta(p))}</div>
+                    </div>
+                    <div>
+                      <div className="text-slate-500">Biaya/org</div>
+                      <div className="font-semibold text-slate-800">{fmtRp(num(p.biaya))}</div>
+                    </div>
+                    <div>
+                      <div className="text-slate-500">Total</div>
+                      <div className="font-bold text-slate-900">{fmtRp(progTotalAnggaran(p))}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-500">Verifikasi CLO:</span>
+                    <StatusTag label={p.statusCLO || 'Belum diperiksa'} />
+                  </div>
+                  {canEdit && (
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <button type="button" onClick={() => openEdit(p)} className={`${btnAltSm} flex-1`}>
+                        {isPimpinan ? 'Verifikasi / Tetapkan' : 'Ubah'}
+                      </button>
+                      {isAdmin && (
+                        <button type="button" onClick={() => setDeleting(p)} className={`${btnDangerSm} flex-1`}>
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden md:block">
+              <TableScroll>
+                <table className="w-full min-w-[780px] text-sm text-left tabular-nums">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                      <th className="py-2.5 px-3">Program / Kebutuhan</th>
+                      <th className="py-2.5 px-3">Level</th>
+                      <th className="py-2.5 px-3">Metode & Jalur</th>
+                      <th className="py-2.5 px-3 text-right">Peserta 5 th</th>
+                      <th className="py-2.5 px-3 text-right">Biaya/peserta</th>
+                      <th className="py-2.5 px-3 text-right">Total anggaran</th>
+                      <th className="py-2.5 px-3">Verifikasi CLO</th>
+                      <th className="py-2.5 px-3">Penetapan</th>
+                      {canEdit && <th className="py-2.5 px-3 text-right">Aksi</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {data.program.map((p) => (
+                      <tr key={p.id} className="hover:bg-slate-50">
+                        <td className="py-2.5 px-3">
+                          <div className="font-semibold text-slate-900">{p.kebutuhan}</div>
+                          <div className="text-xs text-slate-500">{p.jenis} · {p.sasaran || '–'}</div>
+                        </td>
+                        <td className="py-2.5 px-3">{p.level}</td>
+                        <td className="py-2.5 px-3">
+                          <div>{p.metode}</div>
+                          <div className="text-xs text-slate-500">{p.jalur}</div>
+                        </td>
+                        <td className="py-2.5 px-3 text-right">{fmtN(progTotalPeserta(p))}</td>
+                        <td className="py-2.5 px-3 text-right">{fmtRp(num(p.biaya))}</td>
+                        <td className="py-2.5 px-3 text-right font-semibold">{fmtRp(progTotalAnggaran(p))}</td>
+                        <td className="py-2.5 px-3">
+                          <StatusTag label={p.statusCLO || 'Belum diperiksa'} />
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <StatusTag label={p.statusTetap || 'Belum'} />
+                        </td>
+                        {canEdit && (
+                          <td className="py-2.5 px-3 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button type="button" onClick={() => openEdit(p)} className={btnAltSm}>
+                                {isPimpinan ? 'Verifikasi / Tetapkan' : 'Ubah'}
+                              </button>
+                              {isAdmin && (
+                                <button type="button" onClick={() => setDeleting(p)} className={btnDangerSm}>
+                                  Hapus
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableScroll>
+            </div>
+          </>
         ) : (
-          <p className="text-sm text-slate-500 py-6 text-center">
-            Belum ada program. Tambahkan secara manual atau buat otomatis dari kebutuhan prioritas Tinggi.
-          </p>
+          <EmptyState
+            title="Belum ada program HCDP"
+            description="Tambahkan program secara manual atau buat otomatis dari kebutuhan prioritas Tinggi."
+          />
         )}
       </CardPanel>
 
       <CardPanel title="Rekap Rencana 5 Tahun (Hanya Program Berstatus Ditetapkan)">
         <TableScroll>
-          <table className="w-full min-w-[420px] text-sm text-left tabular-nums">
+          <table className="w-full min-w-[320px] text-sm text-left tabular-nums">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                <th className="py-2 px-3">Tahun</th>
-                <th className="py-2 px-3 text-right">Jumlah Peserta</th>
-                <th className="py-2 px-3 text-right">Anggaran</th>
+                <th className="py-2.5 px-3">Tahun</th>
+                <th className="py-2.5 px-3 text-right">Jumlah Peserta</th>
+                <th className="py-2.5 px-3 text-right">Anggaran</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {recapYears.map((y) => (
                 <tr key={y.tahun}>
-                  <td className="py-2 px-3 font-medium text-slate-900">{y.tahun}</td>
-                  <td className="py-2 px-3 text-right">{fmtN(y.peserta)}</td>
-                  <td className="py-2 px-3 text-right">{fmtRp(y.anggaran)}</td>
+                  <td className="py-2.5 px-3 font-medium text-slate-900">{y.tahun}</td>
+                  <td className="py-2.5 px-3 text-right">{fmtN(y.peserta)}</td>
+                  <td className="py-2.5 px-3 text-right">{fmtRp(y.anggaran)}</td>
                 </tr>
               ))}
               <tr className="bg-slate-50 font-bold text-slate-900 border-t border-slate-200">
@@ -564,7 +622,7 @@ export function ProgramView({
             </select>
           </div>
 
-          <div className="sm:col-span-2 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-1">
+          <div className="sm:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
             {[1, 2, 3, 4, 5].map((i) => {
               const key = `p${i}` as 'p1' | 'p2' | 'p3' | 'p4' | 'p5';
               return (
@@ -643,7 +701,7 @@ export function ProgramView({
               rows={2}
               value={form.catatan}
               onChange={(e) => setForm({ ...form, catatan: e.target.value })}
-              className={inputCls}
+              className={textareaCls}
             />
           </div>
           {form.statusTetap === 'Ditetapkan' && !skCorpuTerbit && (

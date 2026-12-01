@@ -15,6 +15,7 @@ import {
 import {
   CardPanel,
   ConfirmModal,
+  EmptyState,
   ModalDialog,
   NoticeBox,
   PageHeader,
@@ -284,83 +285,139 @@ export function PenggunaView({
       <CardPanel
         title="Daftar Akun dan Pemetaan Peran"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => {
                 setImportPreview(null);
                 setImportAsnOpen(true);
               }}
-              className={btnSecondary}
+              className={`${btnSecondary} flex-1 sm:flex-none`}
             >
               <FileSpreadsheet className="w-4 h-4" />
               Impor Akun ASN (.xlsx)
             </button>
-            <button type="button" onClick={() => setCreatingAkun(true)} className={btnPrimary}>
+            <button type="button" onClick={() => setCreatingAkun(true)} className={`${btnPrimary} flex-1 sm:flex-none`}>
               <UserPlus className="w-4 h-4" />
               Tambah Akun
             </button>
           </div>
         }
       >
-        <TableScroll>
-          <table className="w-full min-w-[760px] text-sm text-left tabular-nums">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                <th className="py-2.5 px-3">Nama Tampilan</th>
-                <th className="py-2.5 px-3">Email</th>
-                <th className="py-2.5 px-3">Peran & Status Sandi</th>
-                <th className="py-2.5 px-3">Kaitan OPD / NIP</th>
-                <th className="py-2.5 px-3 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+        {data.akun.length > 0 ? (
+          <>
+            <div className="md:hidden divide-y divide-slate-200 -mx-4">
               {data.akun.map((a) => (
-                <tr key={a.id} className="hover:bg-slate-50">
-                  <td className="py-2.5 px-3 font-semibold text-slate-900">{a.displayName}</td>
-                  <td className="py-2.5 px-3 text-slate-600">{a.email}</td>
-                  <td className="py-2.5 px-3">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <StatusTag
-                        label={ROLE_LABELS[a.role] || a.role}
-                        tone={a.role === 'admin' ? 'info' : a.role === 'belum' ? 'warn' : 'ok'}
-                      />
-                      {a.mustChangePassword && (
-                        <StatusTag label="Wajib ganti sandi" tone="warn" />
-                      )}
+                <div key={a.id} className="px-4 py-4 space-y-2.5 tabular-nums">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm text-slate-900">{a.displayName}</div>
+                      <div className="text-xs text-slate-600 break-all">{a.email}</div>
                     </div>
-                  </td>
-                  <td className="py-2.5 px-3 text-xs text-slate-700 font-mono">
-                    {a.role === 'opd' ? a.opd || '(OPD belum dipilih)' : a.role === 'asn' ? a.nip || '(NIP belum diisi)' : '–'}
-                  </td>
-                  <td className="py-2.5 px-3 text-right">
-                    <div className="inline-flex items-center gap-1.5">
-                      <button type="button" onClick={() => openEditAkun(a)} className={btnAltSm}>
-                        Atur Peran
-                      </button>
-                      {a.id !== data.me.id && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => setResettingAkun(a)}
-                            className={btnAltSm}
-                            title="Buat kata sandi sementara baru dan hentikan sesi aktif"
-                          >
-                            <KeyRound className="w-3.5 h-3.5" />
-                            Atur Ulang Sandi
-                          </button>
-                          <button type="button" onClick={() => setDeletingAkun(a)} className={btnDangerSm}>
-                            Hapus
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
+                    <StatusTag
+                      label={ROLE_LABELS[a.role] || a.role}
+                      tone={a.role === 'admin' ? 'info' : a.role === 'belum' ? 'warn' : 'ok'}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-mono text-slate-700 bg-slate-50 border border-slate-200 rounded-md px-2 py-1">
+                      {a.role === 'opd'
+                        ? a.opd || '(OPD belum dipilih)'
+                        : a.role === 'asn'
+                        ? a.nip || '(NIP belum diisi)'
+                        : 'Akses lintas OPD / menunggu peran'}
+                    </span>
+                    {a.mustChangePassword && <StatusTag label="Wajib ganti sandi" tone="warn" />}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <button type="button" onClick={() => openEditAkun(a)} className={`${btnAltSm} flex-1`}>
+                      Atur Peran
+                    </button>
+                    {a.id !== data.me.id && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setResettingAkun(a)}
+                          className={`${btnAltSm} flex-1`}
+                          title="Buat kata sandi sementara baru dan hentikan sesi aktif"
+                        >
+                          <KeyRound className="w-3.5 h-3.5" />
+                          Reset Sandi
+                        </button>
+                        <button type="button" onClick={() => setDeletingAkun(a)} className={btnDangerSm}>
+                          Hapus
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </TableScroll>
+            </div>
+
+            <div className="hidden md:block">
+              <TableScroll>
+                <table className="w-full min-w-[760px] text-sm text-left tabular-nums">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                      <th className="py-2.5 px-3">Nama Tampilan</th>
+                      <th className="py-2.5 px-3">Email</th>
+                      <th className="py-2.5 px-3">Peran & Status Sandi</th>
+                      <th className="py-2.5 px-3">Kaitan OPD / NIP</th>
+                      <th className="py-2.5 px-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {data.akun.map((a) => (
+                      <tr key={a.id} className="hover:bg-slate-50">
+                        <td className="py-2.5 px-3 font-semibold text-slate-900">{a.displayName}</td>
+                        <td className="py-2.5 px-3 text-slate-600">{a.email}</td>
+                        <td className="py-2.5 px-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <StatusTag
+                              label={ROLE_LABELS[a.role] || a.role}
+                              tone={a.role === 'admin' ? 'info' : a.role === 'belum' ? 'warn' : 'ok'}
+                            />
+                            {a.mustChangePassword && (
+                              <StatusTag label="Wajib ganti sandi" tone="warn" />
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-xs text-slate-700 font-mono">
+                          {a.role === 'opd' ? a.opd || '(OPD belum dipilih)' : a.role === 'asn' ? a.nip || '(NIP belum diisi)' : '–'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button type="button" onClick={() => openEditAkun(a)} className={btnAltSm}>
+                              Atur Peran
+                            </button>
+                            {a.id !== data.me.id && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setResettingAkun(a)}
+                                  className={btnAltSm}
+                                  title="Buat kata sandi sementara baru dan hentikan sesi aktif"
+                                >
+                                  <KeyRound className="w-3.5 h-3.5" />
+                                  Atur Ulang Sandi
+                                </button>
+                                <button type="button" onClick={() => setDeletingAkun(a)} className={btnDangerSm}>
+                                  Hapus
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableScroll>
+            </div>
+          </>
+        ) : (
+          <EmptyState title="Belum ada akun terdaftar" />
+        )}
       </CardPanel>
 
       <CardPanel
@@ -502,7 +559,7 @@ export function PenggunaView({
             <h3 className="text-sm font-bold text-slate-900 mb-3">
               Parameter Aturan Hitung (Usulan Tim BKPSDM)
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
               <div>
                 <label htmlFor="cf-jppns" className="block text-xs font-semibold text-slate-700 mb-1">
                   JP Minimum PNS / tahun (PP 11/2017)
@@ -945,8 +1002,8 @@ export function PenggunaView({
               </div>
               <div>
                 <div className="text-xs text-slate-500">Kata Sandi Sementara</div>
-                <div className="flex items-center justify-between gap-2 mt-0.5">
-                  <code className="px-2.5 py-1.5 rounded bg-white border border-slate-300 font-mono text-base font-bold text-blue-950 select-all">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mt-1">
+                  <code className="px-2.5 py-2 rounded-lg bg-white border border-slate-300 font-mono text-base font-bold text-blue-950 select-all break-all text-center sm:text-left">
                     {tempCredModal.tempPassword}
                   </code>
                   <button
@@ -956,7 +1013,7 @@ export function PenggunaView({
                       setCopiedCred(true);
                       onNotify('Kata sandi sementara disalin ke papan klip.');
                     }}
-                    className={btnSecondary}
+                    className={`${btnSecondary} w-full sm:w-auto`}
                   >
                     {copiedCred ? <Check className="w-4 h-4 text-emerald-700" /> : <Copy className="w-4 h-4" />}
                     {copiedCred ? 'Tersalin' : 'Salin'}
@@ -1041,28 +1098,41 @@ export function PenggunaView({
               )}
 
               {importPreview.rows.length > 0 && (
-                <TableScroll>
-                  <table className="w-full min-w-[540px] text-xs text-left">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
-                        <th className="py-2 px-2.5">NIP</th>
-                        <th className="py-2 px-2.5">Nama Pegawai</th>
-                        <th className="py-2 px-2.5">OPD</th>
-                        <th className="py-2 px-2.5">Email Masuk</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {importPreview.rows.slice(0, 50).map((r) => (
-                        <tr key={r.nip}>
-                          <td className="py-1.5 px-2.5 font-mono">{r.nip}</td>
-                          <td className="py-1.5 px-2.5 font-medium text-slate-900">{r.nama}</td>
-                          <td className="py-1.5 px-2.5 text-slate-600">{r.opd}</td>
-                          <td className="py-1.5 px-2.5 font-mono text-slate-800">{r.email}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </TableScroll>
+                <>
+                  <div className="md:hidden divide-y divide-slate-200 border border-slate-200 rounded-lg max-h-60 overflow-y-auto">
+                    {importPreview.rows.slice(0, 50).map((r) => (
+                      <div key={r.nip} className="p-2.5 text-xs space-y-0.5">
+                        <div className="font-semibold text-slate-900">{r.nama}</div>
+                        <div className="font-mono text-slate-600">{r.nip} · {r.email}</div>
+                        <div className="text-slate-500">{r.opd}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="hidden md:block">
+                    <TableScroll>
+                      <table className="w-full min-w-[540px] text-xs text-left">
+                        <thead>
+                          <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
+                            <th className="py-2 px-2.5">NIP</th>
+                            <th className="py-2 px-2.5">Nama Pegawai</th>
+                            <th className="py-2 px-2.5">OPD</th>
+                            <th className="py-2 px-2.5">Email Masuk</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {importPreview.rows.slice(0, 50).map((r) => (
+                            <tr key={r.nip}>
+                              <td className="py-1.5 px-2.5 font-mono">{r.nip}</td>
+                              <td className="py-1.5 px-2.5 font-medium text-slate-900">{r.nama}</td>
+                              <td className="py-1.5 px-2.5 text-slate-600">{r.opd}</td>
+                              <td className="py-1.5 px-2.5 font-mono text-slate-800">{r.email}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </TableScroll>
+                  </div>
+                </>
               )}
 
               <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
@@ -1102,34 +1172,47 @@ export function PenggunaView({
                   <button
                     type="button"
                     onClick={() => exportAkunKredensialXlsx(importResult.createdAccounts)}
-                    className={btnPrimary}
+                    className={`${btnPrimary} w-full sm:w-auto`}
                   >
                     <Download className="w-4 h-4" />
                     Unduh Kredensial (.xlsx)
                   </button>
                 </div>
-                <TableScroll>
-                  <table className="w-full min-w-[580px] text-xs text-left">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
-                        <th className="py-2 px-2.5">NIP</th>
-                        <th className="py-2 px-2.5">Nama</th>
-                        <th className="py-2 px-2.5">Email</th>
-                        <th className="py-2 px-2.5">Sandi Sementara</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {importResult.createdAccounts.map((acc) => (
-                        <tr key={acc.id}>
-                          <td className="py-1.5 px-2.5 font-mono">{acc.nip}</td>
-                          <td className="py-1.5 px-2.5 font-medium text-slate-900">{acc.nama}</td>
-                          <td className="py-1.5 px-2.5 font-mono">{acc.email}</td>
-                          <td className="py-1.5 px-2.5 font-mono font-bold text-blue-950">{acc.tempPassword}</td>
+                <div className="md:hidden divide-y divide-slate-200 border border-slate-200 rounded-lg max-h-60 overflow-y-auto">
+                  {importResult.createdAccounts.map((acc) => (
+                    <div key={acc.id} className="p-2.5 text-xs space-y-1">
+                      <div className="font-semibold text-slate-900">{acc.nama}</div>
+                      <div className="font-mono text-slate-600">{acc.nip} · {acc.email}</div>
+                      <div className="font-mono font-bold text-blue-950 bg-slate-50 border border-slate-200 rounded px-2 py-1 inline-block">
+                        {acc.tempPassword}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="hidden md:block">
+                  <TableScroll>
+                    <table className="w-full min-w-[580px] text-xs text-left">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
+                          <th className="py-2 px-2.5">NIP</th>
+                          <th className="py-2 px-2.5">Nama</th>
+                          <th className="py-2 px-2.5">Email</th>
+                          <th className="py-2 px-2.5">Sandi Sementara</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </TableScroll>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {importResult.createdAccounts.map((acc) => (
+                          <tr key={acc.id}>
+                            <td className="py-1.5 px-2.5 font-mono">{acc.nip}</td>
+                            <td className="py-1.5 px-2.5 font-medium text-slate-900">{acc.nama}</td>
+                            <td className="py-1.5 px-2.5 font-mono">{acc.email}</td>
+                            <td className="py-1.5 px-2.5 font-mono font-bold text-blue-950">{acc.tempPassword}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </TableScroll>
+                </div>
               </>
             )}
 

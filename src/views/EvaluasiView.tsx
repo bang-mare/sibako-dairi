@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, Plus } from 'lucide-react';
 import {
+  ActionMenu,
   CardPanel,
   ConfirmModal,
+  EmptyState,
   HorizontalBars,
   ModalDialog,
   NoticeBox,
@@ -16,6 +18,7 @@ import {
   btnSecondary,
   inputCls,
   selectCls,
+  textareaCls,
 } from '../components/Ui.js';
 import { dataProvider } from '../services/dataProvider.js';
 import type { F8Item, F9Item, PegawaiItem, ProgramItem, ScopedDataset } from '../types/simKompetensi.js';
@@ -331,24 +334,21 @@ export function EvaluasiView({
               </button>
             )}
             {tab === 'rk' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => exportCsvFile('rekap-evaluasi.csv', rekapHeads, rekapRows())}
-                  className={btnSecondary}
-                >
-                  <Download className="w-4 h-4" />
-                  CSV
-                </button>
-                <button
-                  type="button"
-                  onClick={() => exportXlsxFile('rekap-evaluasi.xlsx', 'Rekap Evaluasi', rekapHeads, rekapRows())}
-                  className={btnSecondary}
-                >
-                  <Download className="w-4 h-4" />
-                  Excel (.xlsx)
-                </button>
-              </>
+              <ActionMenu
+                label="Ekspor Rekap"
+                items={[
+                  {
+                    label: 'Ekspor CSV',
+                    icon: <Download className="w-4 h-4" />,
+                    onClick: () => exportCsvFile('rekap-evaluasi.csv', rekapHeads, rekapRows()),
+                  },
+                  {
+                    label: 'Ekspor Excel (.xlsx)',
+                    icon: <Download className="w-4 h-4" />,
+                    onClick: () => exportXlsxFile('rekap-evaluasi.xlsx', 'Rekap Evaluasi', rekapHeads, rekapRows()),
+                  },
+                ]}
+              />
             )}
           </>
         }
@@ -372,51 +372,107 @@ export function EvaluasiView({
           </NoticeBox>
           <CardPanel>
             {evalPrograms.length > 0 ? (
-              <TableScroll>
-                <table className="w-full min-w-[760px] text-sm text-left tabular-nums">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                      <th className="py-2.5 px-3">Program</th>
-                      <th className="py-2.5 px-3 text-right">Peserta Rencana</th>
-                      <th className="py-2.5 px-3 text-right">Realisasi</th>
-                      <th className="py-2.5 px-3 text-right">% Peserta</th>
-                      <th className="py-2.5 px-3 text-right">% JP</th>
-                      <th className="py-2.5 px-3 text-right">% Anggaran</th>
-                      <th className="py-2.5 px-3">Status</th>
-                      <th className="py-2.5 px-3">Kendala</th>
-                      {isAdmin && <th className="py-2.5 px-3 text-right">Aksi</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {evalPrograms.map((p) => {
-                      const e = computeF7(p, conf);
-                      return (
-                        <tr key={p.id} className="hover:bg-slate-50">
-                          <td className="py-2.5 px-3 font-semibold text-slate-900">{p.kebutuhan}</td>
-                          <td className="py-2.5 px-3 text-right">{p.p1}</td>
-                          <td className="py-2.5 px-3 text-right">{e ? p.realPeserta : '–'}</td>
-                          <td className="py-2.5 px-3 text-right">{e ? `${Math.round(e.rasioPeserta * 100)}%` : '–'}</td>
-                          <td className="py-2.5 px-3 text-right">{e ? `${Math.round(e.rasioJp * 100)}%` : '–'}</td>
-                          <td className="py-2.5 px-3 text-right">{e ? `${Math.round(e.rasioAnggaran * 100)}%` : '–'}</td>
-                          <td className="py-2.5 px-3">
-                            <StatusTag label={e ? e.status : 'Belum dinilai'} />
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-600 text-xs">{p.kendala || '–'}</td>
-                          {isAdmin && (
-                            <td className="py-2.5 px-3 text-right">
-                              <button type="button" onClick={() => openF7(p)} className={btnAltSm}>
-                                Isi evaluasi
-                              </button>
-                            </td>
-                          )}
+              <>
+                <div className="md:hidden divide-y divide-slate-200 -mx-4">
+                  {evalPrograms.map((p) => {
+                    const e = computeF7(p, conf);
+                    return (
+                      <div key={p.id} className="px-4 py-4 space-y-2.5 tabular-nums">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="font-semibold text-sm text-slate-900">{p.kebutuhan}</div>
+                          <StatusTag label={e ? e.status : 'Belum dinilai'} />
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 rounded-lg p-2.5 text-xs">
+                          <div>
+                            <div className="text-slate-500">Peserta</div>
+                            <div className="font-semibold text-slate-900 mt-0.5">
+                              {e ? `${p.realPeserta} / ${p.p1}` : `0 / ${p.p1}`}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-slate-500">% Peserta</div>
+                            <div className="font-semibold text-slate-900 mt-0.5">
+                              {e ? `${Math.round(e.rasioPeserta * 100)}%` : '–'}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-slate-500">% JP</div>
+                            <div className="font-semibold text-slate-900 mt-0.5">
+                              {e ? `${Math.round(e.rasioJp * 100)}%` : '–'}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-slate-500">% Anggaran</div>
+                            <div className="font-semibold text-slate-900 mt-0.5">
+                              {e ? `${Math.round(e.rasioAnggaran * 100)}%` : '–'}
+                            </div>
+                          </div>
+                        </div>
+                        {p.kendala && (
+                          <p className="text-xs text-slate-600 leading-relaxed">
+                            <span className="font-semibold text-slate-700">Kendala: </span>
+                            {p.kendala}
+                          </p>
+                        )}
+                        {isAdmin && (
+                          <div className="pt-0.5">
+                            <button type="button" onClick={() => openF7(p)} className={`${btnAltSm} w-full`}>
+                              Isi evaluasi
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="hidden md:block">
+                  <TableScroll>
+                    <table className="w-full min-w-[760px] text-sm text-left tabular-nums">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                          <th className="py-2.5 px-3">Program</th>
+                          <th className="py-2.5 px-3 text-right">Peserta Rencana</th>
+                          <th className="py-2.5 px-3 text-right">Realisasi</th>
+                          <th className="py-2.5 px-3 text-right">% Peserta</th>
+                          <th className="py-2.5 px-3 text-right">% JP</th>
+                          <th className="py-2.5 px-3 text-right">% Anggaran</th>
+                          <th className="py-2.5 px-3">Status</th>
+                          <th className="py-2.5 px-3">Kendala</th>
+                          {isAdmin && <th className="py-2.5 px-3 text-right">Aksi</th>}
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </TableScroll>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {evalPrograms.map((p) => {
+                          const e = computeF7(p, conf);
+                          return (
+                            <tr key={p.id} className="hover:bg-slate-50">
+                              <td className="py-2.5 px-3 font-semibold text-slate-900">{p.kebutuhan}</td>
+                              <td className="py-2.5 px-3 text-right">{p.p1}</td>
+                              <td className="py-2.5 px-3 text-right">{e ? p.realPeserta : '–'}</td>
+                              <td className="py-2.5 px-3 text-right">{e ? `${Math.round(e.rasioPeserta * 100)}%` : '–'}</td>
+                              <td className="py-2.5 px-3 text-right">{e ? `${Math.round(e.rasioJp * 100)}%` : '–'}</td>
+                              <td className="py-2.5 px-3 text-right">{e ? `${Math.round(e.rasioAnggaran * 100)}%` : '–'}</td>
+                              <td className="py-2.5 px-3">
+                                <StatusTag label={e ? e.status : 'Belum dinilai'} />
+                              </td>
+                              <td className="py-2.5 px-3 text-slate-600 text-xs">{p.kendala || '–'}</td>
+                              {isAdmin && (
+                                <td className="py-2.5 px-3 text-right">
+                                  <button type="button" onClick={() => openF7(p)} className={btnAltSm}>
+                                    Isi evaluasi
+                                  </button>
+                                </td>
+                              )}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </TableScroll>
+                </div>
+              </>
             ) : (
-              <p className="text-sm text-slate-500 py-6 text-center">Belum ada program ditetapkan untuk dievaluasi.</p>
+              <EmptyState title="Belum ada program ditetapkan untuk dievaluasi" />
             )}
           </CardPanel>
         </>
@@ -428,58 +484,111 @@ export function EvaluasiView({
             {f8ProgramBars.length > 0 ? (
               <HorizontalBars items={f8ProgramBars} formatValue={(v) => v.toFixed(2)} />
             ) : (
-              <p className="text-sm text-slate-500 py-4 text-center">Belum ada penilaian F8.</p>
+              <EmptyState title="Belum ada penilaian F8" />
             )}
           </CardPanel>
           <CardPanel title="Daftar Penilaian F8">
             {data.f8.length > 0 ? (
-              <TableScroll>
-                <table className="w-full min-w-[640px] text-sm text-left tabular-nums">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                      <th className="py-2.5 px-3">Program</th>
-                      <th className="py-2.5 px-3">Tanggal</th>
-                      <th className="py-2.5 px-3">Penilai</th>
-                      <th className="py-2.5 px-3 text-right">Rata-rata</th>
-                      <th className="py-2.5 px-3">Kategori</th>
-                      <th className="py-2.5 px-3">Saran</th>
-                      {isAdmin && <th className="py-2.5 px-3 text-right">Aksi</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {data.f8.map((r) => {
-                      const avg = computeF8Avg(r);
-                      const kat = avg >= conf.ambangF8Baik ? 'Baik' : 'Perlu perbaikan';
-                      return (
-                        <tr key={r.id} className="hover:bg-slate-50">
-                          <td className="py-2.5 px-3 font-semibold text-slate-900">{r.program}</td>
-                          <td className="py-2.5 px-3 whitespace-nowrap">{r.tanggal}</td>
-                          <td className="py-2.5 px-3">{r.penilai}</td>
-                          <td className="py-2.5 px-3 text-right font-semibold">{avg.toFixed(2)}</td>
-                          <td className="py-2.5 px-3">
-                            <StatusTag label={kat} tone={kat === 'Baik' ? 'ok' : 'warn'} />
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-600 text-xs">{r.saran || '–'}</td>
-                          {isAdmin && (
-                            <td className="py-2.5 px-3 text-right">
-                              <div className="inline-flex items-center gap-1.5">
-                                <button type="button" onClick={() => openEditF8(r)} className={btnAltSm}>
-                                  Ubah
-                                </button>
-                                <button type="button" onClick={() => setDeletingF8(r)} className={btnDangerSm}>
-                                  Hapus
-                                </button>
-                              </div>
-                            </td>
-                          )}
+              <>
+                <div className="md:hidden divide-y divide-slate-200 -mx-4">
+                  {data.f8.map((r) => {
+                    const avg = computeF8Avg(r);
+                    const kat = avg >= conf.ambangF8Baik ? 'Baik' : 'Perlu perbaikan';
+                    return (
+                      <div key={r.id} className="px-4 py-4 space-y-2.5 tabular-nums">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-semibold text-sm text-slate-900">{r.program}</div>
+                            <div className="text-xs text-slate-500 mt-0.5">
+                              {r.tanggal || '–'} · Penilai: {r.penilai}
+                            </div>
+                          </div>
+                          <StatusTag label={kat} tone={kat === 'Baik' ? 'ok' : 'warn'} />
+                        </div>
+                        <div className="flex items-center justify-between bg-slate-50 rounded-lg px-3 py-2 text-xs">
+                          <span className="text-slate-500">Rata-rata skor desain</span>
+                          <span className="font-bold text-slate-900 text-sm">{avg.toFixed(2)} / 4</span>
+                        </div>
+                        {r.saran && (
+                          <p className="text-xs text-slate-600 leading-relaxed">
+                            <span className="font-semibold text-slate-700">Saran: </span>
+                            {r.saran}
+                          </p>
+                        )}
+                        {isAdmin && (
+                          <div className="flex items-center gap-2 pt-0.5">
+                            <button type="button" onClick={() => openEditF8(r)} className={`${btnAltSm} flex-1`}>
+                              Ubah
+                            </button>
+                            <button type="button" onClick={() => setDeletingF8(r)} className={`${btnDangerSm} flex-1`}>
+                              Hapus
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="hidden md:block">
+                  <TableScroll>
+                    <table className="w-full min-w-[640px] text-sm text-left tabular-nums">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                          <th className="py-2.5 px-3">Program</th>
+                          <th className="py-2.5 px-3">Tanggal</th>
+                          <th className="py-2.5 px-3">Penilai</th>
+                          <th className="py-2.5 px-3 text-right">Rata-rata</th>
+                          <th className="py-2.5 px-3">Kategori</th>
+                          <th className="py-2.5 px-3">Saran</th>
+                          {isAdmin && <th className="py-2.5 px-3 text-right">Aksi</th>}
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </TableScroll>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {data.f8.map((r) => {
+                          const avg = computeF8Avg(r);
+                          const kat = avg >= conf.ambangF8Baik ? 'Baik' : 'Perlu perbaikan';
+                          return (
+                            <tr key={r.id} className="hover:bg-slate-50">
+                              <td className="py-2.5 px-3 font-semibold text-slate-900">{r.program}</td>
+                              <td className="py-2.5 px-3 whitespace-nowrap">{r.tanggal}</td>
+                              <td className="py-2.5 px-3">{r.penilai}</td>
+                              <td className="py-2.5 px-3 text-right font-semibold">{avg.toFixed(2)}</td>
+                              <td className="py-2.5 px-3">
+                                <StatusTag label={kat} tone={kat === 'Baik' ? 'ok' : 'warn'} />
+                              </td>
+                              <td className="py-2.5 px-3 text-slate-600 text-xs">{r.saran || '–'}</td>
+                              {isAdmin && (
+                                <td className="py-2.5 px-3 text-right">
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <button type="button" onClick={() => openEditF8(r)} className={btnAltSm}>
+                                      Ubah
+                                    </button>
+                                    <button type="button" onClick={() => setDeletingF8(r)} className={btnDangerSm}>
+                                      Hapus
+                                    </button>
+                                  </div>
+                                </td>
+                              )}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </TableScroll>
+                </div>
+              </>
             ) : (
-              <p className="text-sm text-slate-500 py-4 text-center">Belum ada penilaian desain F8.</p>
+              <EmptyState
+                title="Belum ada penilaian desain F8"
+                action={
+                  isAdmin ? (
+                    <button type="button" onClick={openAddF8} className={btnPrimary}>
+                      <Plus className="w-4 h-4" />
+                      Tambah penilaian F8
+                    </button>
+                  ) : undefined
+                }
+              />
             )}
           </CardPanel>
         </>
@@ -488,66 +597,135 @@ export function EvaluasiView({
       {tab === 'f9' && (
         <CardPanel title="Evaluasi Dampak Pasca-Program (F9)">
           {data.f9.length > 0 ? (
-            <TableScroll>
-              <table className="w-full min-w-[820px] text-sm text-left tabular-nums">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                    <th className="py-2.5 px-3">Pegawai</th>
-                    <th className="py-2.5 px-3">Program</th>
-                    <th className="py-2.5 px-3">Model</th>
-                    <th className="py-2.5 px-3 text-right">L1</th>
-                    <th className="py-2.5 px-3 text-right">L2</th>
-                    <th className="py-2.5 px-3 text-right">L3</th>
-                    <th className="py-2.5 px-3 text-right">L4</th>
-                    <th className="py-2.5 px-3 text-right">Rata-rata</th>
-                    <th className="py-2.5 px-3">Dampak</th>
-                    <th className="py-2.5 px-3">Persepsi Atasan</th>
-                    {isAdmin && <th className="py-2.5 px-3 text-right">Aksi</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {data.f9.map((r) => {
-                    const avg = computeF9Avg(r);
-                    const kat =
-                      avg >= conf.ambangF9Tinggi ? 'Tinggi' : avg >= conf.ambangF9Sedang ? 'Sedang' : 'Rendah';
-                    const tone = kat === 'Tinggi' ? 'ok' : kat === 'Sedang' ? 'warn' : 'bad';
-                    return (
-                      <tr key={r.id} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-3 font-semibold text-slate-900">
-                          {r.nama}
-                          <div className="text-xs font-normal text-slate-500">{r.opd}</div>
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-900">{r.program}</td>
-                        <td className="py-2.5 px-3">{r.model}</td>
-                        <td className="py-2.5 px-3 text-right">{r.l1}</td>
-                        <td className="py-2.5 px-3 text-right">{r.l2}</td>
-                        <td className="py-2.5 px-3 text-right">{r.l3}</td>
-                        <td className="py-2.5 px-3 text-right">{r.l4}</td>
-                        <td className="py-2.5 px-3 text-right font-semibold">{avg.toFixed(2)}</td>
-                        <td className="py-2.5 px-3">
-                          <StatusTag label={kat} tone={tone} />
-                        </td>
-                        <td className="py-2.5 px-3">{r.persepsi}</td>
-                        {isAdmin && (
-                          <td className="py-2.5 px-3 text-right">
-                            <div className="inline-flex items-center gap-1.5">
-                              <button type="button" onClick={() => openEditF9(r)} className={btnAltSm}>
-                                Ubah
-                              </button>
-                              <button type="button" onClick={() => setDeletingF9(r)} className={btnDangerSm}>
-                                Hapus
-                              </button>
-                            </div>
-                          </td>
-                        )}
+            <>
+              <div className="md:hidden divide-y divide-slate-200 -mx-4">
+                {data.f9.map((r) => {
+                  const avg = computeF9Avg(r);
+                  const kat =
+                    avg >= conf.ambangF9Tinggi ? 'Tinggi' : avg >= conf.ambangF9Sedang ? 'Sedang' : 'Rendah';
+                  const tone = kat === 'Tinggi' ? 'ok' : kat === 'Sedang' ? 'warn' : 'bad';
+                  return (
+                    <div key={r.id} className="px-4 py-4 space-y-2.5 tabular-nums">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-sm text-slate-900">{r.nama}</div>
+                          <div className="text-xs text-slate-500">{r.opd}</div>
+                        </div>
+                        <StatusTag label={`Dampak ${kat}`} tone={tone} />
+                      </div>
+                      <div className="text-xs text-slate-700">
+                        <span className="font-semibold text-slate-900">{r.program}</span>
+                        <span className="text-slate-500"> · {r.model} · Atasan: {r.persepsi}</span>
+                      </div>
+                      <div className="grid grid-cols-5 gap-1.5 bg-slate-50 rounded-lg p-2.5 text-center text-xs">
+                        <div>
+                          <div className="text-slate-500">L1</div>
+                          <div className="font-semibold text-slate-900">{r.l1}</div>
+                        </div>
+                        <div>
+                          <div className="text-slate-500">L2</div>
+                          <div className="font-semibold text-slate-900">{r.l2}</div>
+                        </div>
+                        <div>
+                          <div className="text-slate-500">L3</div>
+                          <div className="font-semibold text-slate-900">{r.l3}</div>
+                        </div>
+                        <div>
+                          <div className="text-slate-500">L4</div>
+                          <div className="font-semibold text-slate-900">{r.l4}</div>
+                        </div>
+                        <div>
+                          <div className="text-slate-500">Rata</div>
+                          <div className="font-bold text-blue-900">{avg.toFixed(2)}</div>
+                        </div>
+                      </div>
+                      {isAdmin && (
+                        <div className="flex items-center gap-2 pt-0.5">
+                          <button type="button" onClick={() => openEditF9(r)} className={`${btnAltSm} flex-1`}>
+                            Ubah
+                          </button>
+                          <button type="button" onClick={() => setDeletingF9(r)} className={`${btnDangerSm} flex-1`}>
+                            Hapus
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="hidden md:block">
+                <TableScroll>
+                  <table className="w-full min-w-[820px] text-sm text-left tabular-nums">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                        <th className="py-2.5 px-3">Pegawai</th>
+                        <th className="py-2.5 px-3">Program</th>
+                        <th className="py-2.5 px-3">Model</th>
+                        <th className="py-2.5 px-3 text-right">L1</th>
+                        <th className="py-2.5 px-3 text-right">L2</th>
+                        <th className="py-2.5 px-3 text-right">L3</th>
+                        <th className="py-2.5 px-3 text-right">L4</th>
+                        <th className="py-2.5 px-3 text-right">Rata-rata</th>
+                        <th className="py-2.5 px-3">Dampak</th>
+                        <th className="py-2.5 px-3">Persepsi Atasan</th>
+                        {isAdmin && <th className="py-2.5 px-3 text-right">Aksi</th>}
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </TableScroll>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {data.f9.map((r) => {
+                        const avg = computeF9Avg(r);
+                        const kat =
+                          avg >= conf.ambangF9Tinggi ? 'Tinggi' : avg >= conf.ambangF9Sedang ? 'Sedang' : 'Rendah';
+                        const tone = kat === 'Tinggi' ? 'ok' : kat === 'Sedang' ? 'warn' : 'bad';
+                        return (
+                          <tr key={r.id} className="hover:bg-slate-50">
+                            <td className="py-2.5 px-3 font-semibold text-slate-900">
+                              {r.nama}
+                              <div className="text-xs font-normal text-slate-500">{r.opd}</div>
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-900">{r.program}</td>
+                            <td className="py-2.5 px-3">{r.model}</td>
+                            <td className="py-2.5 px-3 text-right">{r.l1}</td>
+                            <td className="py-2.5 px-3 text-right">{r.l2}</td>
+                            <td className="py-2.5 px-3 text-right">{r.l3}</td>
+                            <td className="py-2.5 px-3 text-right">{r.l4}</td>
+                            <td className="py-2.5 px-3 text-right font-semibold">{avg.toFixed(2)}</td>
+                            <td className="py-2.5 px-3">
+                              <StatusTag label={kat} tone={tone} />
+                            </td>
+                            <td className="py-2.5 px-3">{r.persepsi}</td>
+                            {isAdmin && (
+                              <td className="py-2.5 px-3 text-right">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button type="button" onClick={() => openEditF9(r)} className={btnAltSm}>
+                                    Ubah
+                                  </button>
+                                  <button type="button" onClick={() => setDeletingF9(r)} className={btnDangerSm}>
+                                    Hapus
+                                  </button>
+                                </div>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </TableScroll>
+              </div>
+            </>
           ) : (
-            <p className="text-sm text-slate-500 py-6 text-center">Belum ada evaluasi dampak F9.</p>
+            <EmptyState
+              title="Belum ada evaluasi dampak F9"
+              action={
+                isAdmin ? (
+                  <button type="button" onClick={openAddF9} className={btnPrimary}>
+                    <Plus className="w-4 h-4" />
+                    Tambah evaluasi F9
+                  </button>
+                ) : undefined
+              }
+            />
           )}
         </CardPanel>
       )}
@@ -556,88 +734,155 @@ export function EvaluasiView({
         <>
           <CardPanel title="Rekap Evaluasi per Program">
             {evalPrograms.length > 0 ? (
-              <TableScroll>
-                <table className="w-full min-w-[720px] text-sm text-left tabular-nums">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                      <th className="py-2.5 px-3">Program</th>
-                      <th className="py-2.5 px-3">Status F7</th>
-                      <th className="py-2.5 px-3 text-right">% Peserta</th>
-                      <th className="py-2.5 px-3 text-right">% JP</th>
-                      <th className="py-2.5 px-3 text-right">% Anggaran</th>
-                      <th className="py-2.5 px-3 text-right">F8 Rata-rata</th>
-                      <th className="py-2.5 px-3 text-right">F9 Responden</th>
-                      <th className="py-2.5 px-3 text-right">F9 Rata-rata</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {evalPrograms.map((p) => {
-                      const e = computeF7(p, conf);
-                      const a8 = data.f8
-                        .filter((r) => r.program === p.kebutuhan)
-                        .map(computeF8Avg)
-                        .filter((v) => v > 0);
-                      const a9 = data.f9
-                        .filter((r) => r.program === p.kebutuhan)
-                        .map(computeF9Avg)
-                        .filter((v) => v > 0);
-                      const avgStr = (arr: number[]) =>
-                        arr.length ? (arr.reduce((x, y) => x + y, 0) / arr.length).toFixed(2) : '–';
-                      return (
-                        <tr key={p.id}>
-                          <td className="py-2.5 px-3 font-semibold text-slate-900">{p.kebutuhan}</td>
-                          <td className="py-2.5 px-3">
-                            <StatusTag label={e ? e.status : 'Belum dinilai'} />
-                          </td>
-                          <td className="py-2.5 px-3 text-right">
-                            {e ? `${Math.round(e.rasioPeserta * 100)}%` : '–'}
-                          </td>
-                          <td className="py-2.5 px-3 text-right">
-                            {e ? `${Math.round(e.rasioJp * 100)}%` : '–'}
-                          </td>
-                          <td className="py-2.5 px-3 text-right">
-                            {e ? `${Math.round(e.rasioAnggaran * 100)}%` : '–'}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-semibold">{avgStr(a8)}</td>
-                          <td className="py-2.5 px-3 text-right">{a9.length}</td>
-                          <td className="py-2.5 px-3 text-right font-semibold">{avgStr(a9)}</td>
+              <>
+                <div className="md:hidden divide-y divide-slate-200 -mx-4">
+                  {evalPrograms.map((p) => {
+                    const e = computeF7(p, conf);
+                    const a8 = data.f8
+                      .filter((r) => r.program === p.kebutuhan)
+                      .map(computeF8Avg)
+                      .filter((v) => v > 0);
+                    const a9 = data.f9
+                      .filter((r) => r.program === p.kebutuhan)
+                      .map(computeF9Avg)
+                      .filter((v) => v > 0);
+                    const avgStr = (arr: number[]) =>
+                      arr.length ? (arr.reduce((x, y) => x + y, 0) / arr.length).toFixed(2) : '–';
+                    return (
+                      <div key={p.id} className="px-4 py-4 space-y-2.5 tabular-nums">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="font-semibold text-sm text-slate-900">{p.kebutuhan}</div>
+                          <StatusTag label={e ? e.status : 'Belum dinilai'} />
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 bg-slate-50 rounded-lg p-2.5 text-xs">
+                          <div>
+                            <div className="text-slate-500">F7 Peserta / JP</div>
+                            <div className="font-semibold text-slate-900 mt-0.5">
+                              {e ? `${Math.round(e.rasioPeserta * 100)}% / ${Math.round(e.rasioJp * 100)}%` : '–'}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-slate-500">F7 Anggaran</div>
+                            <div className="font-semibold text-slate-900 mt-0.5">
+                              {e ? `${Math.round(e.rasioAnggaran * 100)}%` : '–'}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-slate-500">F8 / F9</div>
+                            <div className="font-semibold text-slate-900 mt-0.5">
+                              {avgStr(a8)} / {avgStr(a9)} ({a9.length})
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="hidden md:block">
+                  <TableScroll>
+                    <table className="w-full min-w-[720px] text-sm text-left tabular-nums">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                          <th className="py-2.5 px-3">Program</th>
+                          <th className="py-2.5 px-3">Status F7</th>
+                          <th className="py-2.5 px-3 text-right">% Peserta</th>
+                          <th className="py-2.5 px-3 text-right">% JP</th>
+                          <th className="py-2.5 px-3 text-right">% Anggaran</th>
+                          <th className="py-2.5 px-3 text-right">F8 Rata-rata</th>
+                          <th className="py-2.5 px-3 text-right">F9 Responden</th>
+                          <th className="py-2.5 px-3 text-right">F9 Rata-rata</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </TableScroll>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {evalPrograms.map((p) => {
+                          const e = computeF7(p, conf);
+                          const a8 = data.f8
+                            .filter((r) => r.program === p.kebutuhan)
+                            .map(computeF8Avg)
+                            .filter((v) => v > 0);
+                          const a9 = data.f9
+                            .filter((r) => r.program === p.kebutuhan)
+                            .map(computeF9Avg)
+                            .filter((v) => v > 0);
+                          const avgStr = (arr: number[]) =>
+                            arr.length ? (arr.reduce((x, y) => x + y, 0) / arr.length).toFixed(2) : '–';
+                          return (
+                            <tr key={p.id}>
+                              <td className="py-2.5 px-3 font-semibold text-slate-900">{p.kebutuhan}</td>
+                              <td className="py-2.5 px-3">
+                                <StatusTag label={e ? e.status : 'Belum dinilai'} />
+                              </td>
+                              <td className="py-2.5 px-3 text-right">
+                                {e ? `${Math.round(e.rasioPeserta * 100)}%` : '–'}
+                              </td>
+                              <td className="py-2.5 px-3 text-right">
+                                {e ? `${Math.round(e.rasioJp * 100)}%` : '–'}
+                              </td>
+                              <td className="py-2.5 px-3 text-right">
+                                {e ? `${Math.round(e.rasioAnggaran * 100)}%` : '–'}
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-semibold">{avgStr(a8)}</td>
+                              <td className="py-2.5 px-3 text-right">{a9.length}</td>
+                              <td className="py-2.5 px-3 text-right font-semibold">{avgStr(a9)}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </TableScroll>
+                </div>
+              </>
             ) : (
-              <p className="text-sm text-slate-500 py-4 text-center">Belum ada program untuk direkap.</p>
+              <EmptyState title="Belum ada program untuk direkap" />
             )}
           </CardPanel>
 
           <CardPanel title="Rekomendasi Perbaikan dan Revisi HCDP">
             {evalPrograms.some((p) => p.rek) ? (
-              <TableScroll>
-                <table className="w-full min-w-[540px] text-sm text-left">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                      <th className="py-2 px-3">Program</th>
-                      <th className="py-2 px-3">Rekomendasi</th>
-                      <th className="py-2 px-3">Kendala</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {evalPrograms
-                      .filter((p) => p.rek)
-                      .map((p) => (
-                        <tr key={p.id}>
-                          <td className="py-2 px-3 font-semibold text-slate-900">{p.kebutuhan}</td>
-                          <td className="py-2 px-3 text-slate-800">{p.rek}</td>
-                          <td className="py-2 px-3 text-slate-600">{p.kendala || '–'}</td>
+              <>
+                <div className="md:hidden divide-y divide-slate-200 -mx-4">
+                  {evalPrograms
+                    .filter((p) => p.rek)
+                    .map((p) => (
+                      <div key={p.id} className="px-4 py-3.5 space-y-1.5 text-sm">
+                        <div className="font-semibold text-slate-900">{p.kebutuhan}</div>
+                        <p className="text-xs text-slate-800 leading-relaxed">{p.rek}</p>
+                        {p.kendala && (
+                          <p className="text-xs text-slate-500">
+                            <span className="font-medium">Kendala: </span>
+                            {p.kendala}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                </div>
+                <div className="hidden md:block">
+                  <TableScroll>
+                    <table className="w-full min-w-[540px] text-sm text-left">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                          <th className="py-2 px-3">Program</th>
+                          <th className="py-2 px-3">Rekomendasi</th>
+                          <th className="py-2 px-3">Kendala</th>
                         </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </TableScroll>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {evalPrograms
+                          .filter((p) => p.rek)
+                          .map((p) => (
+                            <tr key={p.id}>
+                              <td className="py-2 px-3 font-semibold text-slate-900">{p.kebutuhan}</td>
+                              <td className="py-2 px-3 text-slate-800">{p.rek}</td>
+                              <td className="py-2 px-3 text-slate-600">{p.kendala || '–'}</td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </TableScroll>
+                </div>
+              </>
             ) : (
-              <p className="text-sm text-slate-500 py-4 text-center">Belum ada rekomendasi tercatat.</p>
+              <EmptyState title="Belum ada rekomendasi tercatat" />
             )}
           </CardPanel>
         </>
@@ -749,24 +994,24 @@ export function EvaluasiView({
             <label htmlFor="f7-ken" className="block text-xs font-semibold text-slate-700 mb-1">
               Kendala
             </label>
-            <input
+            <textarea
               id="f7-ken"
-              type="text"
+              rows={2}
               value={f7Form.kendala}
               onChange={(e) => setF7Form({ ...f7Form, kendala: e.target.value })}
-              className={inputCls}
+              className={textareaCls}
             />
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="f7-rek" className="block text-xs font-semibold text-slate-700 mb-1">
               Rekomendasi / revisi HCDP
             </label>
-            <input
+            <textarea
               id="f7-rek"
-              type="text"
+              rows={2}
               value={f7Form.rek}
               onChange={(e) => setF7Form({ ...f7Form, rek: e.target.value })}
-              className={inputCls}
+              className={textareaCls}
             />
           </div>
           <div className="sm:col-span-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
@@ -865,12 +1110,12 @@ export function EvaluasiView({
             <label htmlFor="f8-sar" className="block text-xs font-semibold text-slate-700 mb-1">
               Saran perbaikan
             </label>
-            <input
+            <textarea
               id="f8-sar"
-              type="text"
+              rows={2}
               value={f8Form.saran}
               onChange={(e) => setF8Form({ ...f8Form, saran: e.target.value })}
-              className={inputCls}
+              className={textareaCls}
             />
           </div>
           <div className="sm:col-span-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">

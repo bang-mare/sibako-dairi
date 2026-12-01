@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Download, ExternalLink, Link2, Plus } from 'lucide-react';
 import {
+  ActionMenu,
   AttachmentList,
   CardPanel,
   ConfirmModal,
+  EmptyState,
   KpiCard,
   ModalDialog,
   NoticeBox,
@@ -18,6 +20,7 @@ import {
   inputCls,
   safeHttpUrl,
   selectCls,
+  textareaCls,
 } from '../components/Ui.js';
 import { dataProvider } from '../services/dataProvider.js';
 import type {
@@ -404,24 +407,23 @@ export function IdpView({
                 Tambah rencana IDP
               </button>
             )}
-            <button
-              type="button"
-              disabled={exporting}
-              onClick={() => handleExportAll('csv')}
-              className={btnSecondary}
-            >
-              <Download className="w-4 h-4" />
-              CSV
-            </button>
-            <button
-              type="button"
-              disabled={exporting}
-              onClick={() => handleExportAll('xlsx')}
-              className={btnSecondary}
-            >
-              <Download className="w-4 h-4" />
-              Excel (.xlsx)
-            </button>
+            <ActionMenu
+              label="Ekspor"
+              items={[
+                {
+                  label: 'Ekspor CSV',
+                  icon: <Download className="w-4 h-4" />,
+                  disabled: exporting,
+                  onClick: () => handleExportAll('csv'),
+                },
+                {
+                  label: 'Ekspor Excel (.xlsx)',
+                  icon: <Download className="w-4 h-4" />,
+                  disabled: exporting,
+                  onClick: () => handleExportAll('xlsx'),
+                },
+              ]}
+            />
           </>
         }
       />
@@ -450,60 +452,96 @@ export function IdpView({
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <CardPanel title="Rekap per Level (Rencana Disetujui)">
-          <TableScroll>
-            <table className="w-full min-w-[420px] text-sm text-left tabular-nums">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                  <th className="py-2 px-3">Level</th>
-                  <th className="py-2 px-3 text-right">Rencana</th>
-                  <th className="py-2 px-3 text-right">JP Rencana</th>
-                  <th className="py-2 px-3 text-right">JP Realisasi</th>
-                  <th className="py-2 px-3 text-right">%</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {recapLevel.map((r) => (
-                  <tr key={r.level}>
-                    <td className="py-2 px-3 font-medium text-slate-900">{r.level}</td>
-                    <td className="py-2 px-3 text-right">{r.count}</td>
-                    <td className="py-2 px-3 text-right">{fmtN(r.jr)}</td>
-                    <td className="py-2 px-3 text-right">{fmtN(r.jl)}</td>
-                    <td className="py-2 px-3 text-right font-semibold">{fmtPct(r.jl, r.jr)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
-        </CardPanel>
-
-        <CardPanel title="Rekap per Kelompok Keahlian (Disetujui)">
-          {recapKelompok.length > 0 ? (
+          <div className="md:hidden divide-y divide-slate-200 -mx-4">
+            {recapLevel.map((r) => (
+              <div key={r.level} className="px-4 py-3 flex items-center justify-between gap-3 text-sm tabular-nums">
+                <div className="min-w-0">
+                  <div className="font-semibold text-slate-900">{r.level}</div>
+                  <div className="text-xs text-slate-500">{r.count} rencana</div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="font-semibold text-slate-900">{fmtPct(r.jl, r.jr)}</div>
+                  <div className="text-xs text-slate-500">
+                    {fmtN(r.jl)} / {fmtN(r.jr)} JP
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block">
             <TableScroll>
-              <table className="w-full min-w-[440px] text-sm text-left tabular-nums">
+              <table className="w-full min-w-[420px] text-sm text-left tabular-nums">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                    <th className="py-2 px-3">Kelompok Keahlian</th>
+                    <th className="py-2 px-3">Level</th>
                     <th className="py-2 px-3 text-right">Rencana</th>
                     <th className="py-2 px-3 text-right">JP Rencana</th>
                     <th className="py-2 px-3 text-right">JP Realisasi</th>
+                    <th className="py-2 px-3 text-right">%</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {recapKelompok.map((v) => (
-                    <tr key={v.kelompok}>
-                      <td className="py-2 px-3 font-medium text-slate-900">{v.kelompok}</td>
-                      <td className="py-2 px-3 text-right">{v.count}</td>
-                      <td className="py-2 px-3 text-right">{fmtN(v.jr)}</td>
-                      <td className="py-2 px-3 text-right">{fmtN(v.jl)}</td>
+                  {recapLevel.map((r) => (
+                    <tr key={r.level}>
+                      <td className="py-2 px-3 font-medium text-slate-900">{r.level}</td>
+                      <td className="py-2 px-3 text-right">{r.count}</td>
+                      <td className="py-2 px-3 text-right">{fmtN(r.jr)}</td>
+                      <td className="py-2 px-3 text-right">{fmtN(r.jl)}</td>
+                      <td className="py-2 px-3 text-right font-semibold">{fmtPct(r.jl, r.jr)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </TableScroll>
+          </div>
+        </CardPanel>
+
+        <CardPanel title="Rekap per Kelompok Keahlian (Disetujui)">
+          {recapKelompok.length > 0 ? (
+            <>
+              <div className="md:hidden divide-y divide-slate-200 -mx-4">
+                {recapKelompok.map((v) => (
+                  <div key={v.kelompok} className="px-4 py-3 flex items-center justify-between gap-3 text-sm tabular-nums">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-900">{v.kelompok}</div>
+                      <div className="text-xs text-slate-500">{v.count} rencana</div>
+                    </div>
+                    <div className="text-right shrink-0 text-xs">
+                      <div className="font-semibold text-slate-900">{fmtN(v.jl)} JP realisasi</div>
+                      <div className="text-slate-500">{fmtN(v.jr)} JP rencana</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="hidden md:block">
+                <TableScroll>
+                  <table className="w-full min-w-[440px] text-sm text-left tabular-nums">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                        <th className="py-2 px-3">Kelompok Keahlian</th>
+                        <th className="py-2 px-3 text-right">Rencana</th>
+                        <th className="py-2 px-3 text-right">JP Rencana</th>
+                        <th className="py-2 px-3 text-right">JP Realisasi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {recapKelompok.map((v) => (
+                        <tr key={v.kelompok}>
+                          <td className="py-2 px-3 font-medium text-slate-900">{v.kelompok}</td>
+                          <td className="py-2 px-3 text-right">{v.count}</td>
+                          <td className="py-2 px-3 text-right">{fmtN(v.jr)}</td>
+                          <td className="py-2 px-3 text-right">{fmtN(v.jl)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableScroll>
+              </div>
+            </>
           ) : (
-            <p className="text-sm text-slate-500 py-4 text-center">Belum ada rencana berstatus Disetujui.</p>
+            <EmptyState title="Belum ada rencana berstatus Disetujui" />
           )}
         </CardPanel>
       </div>
@@ -541,114 +579,224 @@ export function IdpView({
 
         {paged.length > 0 ? (
           <>
-            <TableScroll>
-              <table className="w-full min-w-[920px] text-sm text-left tabular-nums">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                    <th className="py-2.5 px-3">Pegawai & OPD</th>
-                    <th className="py-2.5 px-3">Kompetensi & Metode</th>
-                    <th className="py-2.5 px-3">Kelompok & SKP</th>
-                    <th className="py-2.5 px-3 text-right">JP</th>
-                    <th className="py-2.5 px-3">Tw / Level</th>
-                    <th className="py-2.5 px-3">Verifikasi</th>
-                    <th className="py-2.5 px-3">Realisasi</th>
-                    <th className="py-2.5 px-3">Bukti & Tautan</th>
-                    {(isAdmin || isAsn) && <th className="py-2.5 px-3 text-right">Aksi</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {paged.map((i) => {
-                    const canRowMutate = isAdmin || (isAsn && i.nip === data.me.nip);
-                    const atts = data.attachments.filter((a) => a.targetType === 'idp' && a.targetId === i.id);
-                    const directUrl = safeHttpUrl(i.tautanBukti);
-                    return (
-                      <tr key={i.id} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-3">
-                          <div className="font-semibold text-slate-900">{i.nama}</div>
-                          <div className="text-xs text-slate-500">{i.opd}</div>
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <div className="font-medium text-slate-900">{i.kompetensi}</div>
-                          <div className="text-xs text-slate-500">
-                            {i.bentuk} · Saran: {metodeSaran(i.bentuk)}
+            <div className="md:hidden divide-y divide-slate-200 -mx-4">
+              {paged.map((i) => {
+                const canRowMutate = isAdmin || (isAsn && i.nip === data.me.nip);
+                const atts = data.attachments.filter((a) => a.targetType === 'idp' && a.targetId === i.id);
+                const directUrl = safeHttpUrl(i.tautanBukti);
+                return (
+                  <div key={i.id} className="px-4 py-4 space-y-3 tabular-nums">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-sm text-slate-900">{i.nama}</div>
+                        <div className="text-xs text-slate-500">{i.opd}</div>
+                      </div>
+                      <StatusTag label={i.keputusan || 'Belum'} />
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="text-sm font-medium text-slate-900">{i.kompetensi}</div>
+                      <div className="text-xs text-slate-500">
+                        {i.bentuk} · Saran: {metodeSaran(i.bentuk)}
+                      </div>
+                      {(i.kelompok || i.skp) && (
+                        <div className="text-xs text-slate-600">
+                          {i.kelompok || '–'}
+                          {i.skp ? ` · SKP: ${i.skp}` : ''}
+                        </div>
+                      )}
+                      {i.catatanV && (
+                        <div className="text-xs text-slate-600 bg-amber-50/70 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                          Catatan verifikator: {i.catatanV}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 bg-slate-50 rounded-lg p-2.5 text-xs">
+                      <div>
+                        <div className="text-slate-500">Rencana</div>
+                        <div className="font-semibold text-slate-900 mt-0.5">{fmtN(num(i.jp))} JP</div>
+                      </div>
+                      <div>
+                        <div className="text-slate-500">Jadwal</div>
+                        <div className="font-medium text-slate-800 mt-0.5">
+                          Tw {i.triwulan} · {i.level}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-slate-500">Realisasi</div>
+                        <div className="font-semibold text-slate-900 mt-0.5">
+                          {i.realJp === '' || i.realJp === undefined ? '–' : `${fmtN(num(i.realJp))} JP`}
+                        </div>
+                        {i.statusReal && (
+                          <div className="mt-1">
+                            <StatusTag label={i.statusReal} />
                           </div>
-                        </td>
-                        <td className="py-2.5 px-3 text-xs text-slate-700">
-                          <div>{i.kelompok || '–'}</div>
-                          <div className="text-slate-500">{i.skp ? `SKP: ${i.skp}` : ''}</div>
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-semibold">{fmtN(num(i.jp))}</td>
-                        <td className="py-2.5 px-3 text-xs">
-                          <div>Tw {i.triwulan}</div>
-                          <div className="text-slate-500">{i.level}</div>
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <StatusTag label={i.keputusan || 'Belum'} />
-                          {i.catatanV && <div className="text-xs text-slate-500 mt-1">{i.catatanV}</div>}
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <div className="font-medium">
-                            {i.realJp === '' || i.realJp === undefined ? '–' : `${fmtN(num(i.realJp))} JP`}
-                          </div>
-                          {i.statusReal && (
-                            <div className="mt-1">
-                              <StatusTag label={i.statusReal} />
+                        )}
+                      </div>
+                    </div>
+
+                    {(directUrl || atts.length > 0 || canRowMutate) && (
+                      <div className="space-y-1.5">
+                        {directUrl && (
+                          <a
+                            href={directUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={i.keteranganBukti || directUrl}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-xs font-medium text-blue-800 hover:underline max-w-full"
+                          >
+                            <Link2 className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{i.keteranganBukti || 'Tautan Bukti'}</span>
+                            <ExternalLink className="w-3 h-3 shrink-0 opacity-70" />
+                          </a>
+                        )}
+                        <AttachmentList
+                          attachments={atts}
+                          canUpload={canRowMutate}
+                          canDelete={canRowMutate}
+                          uploading={uploadingId === i.id}
+                          onUpload={async (file) => {
+                            setUploadingId(i.id);
+                            try {
+                              await onUploadAttachment('idp', i.id, file);
+                            } finally {
+                              setUploadingId(null);
+                            }
+                          }}
+                          onAddLink={(payload) => onAddEvidenceLink('idp', i.id, payload)}
+                          onDownload={onDownloadAttachment}
+                          onDelete={onDeleteAttachment}
+                          onError={onNotify}
+                        />
+                      </div>
+                    )}
+
+                    {canRowMutate && (
+                      <div className="flex items-center gap-2 pt-0.5">
+                        <button type="button" onClick={() => openEdit(i)} className={`${btnAltSm} flex-1`}>
+                          Ubah
+                        </button>
+                        <button type="button" onClick={() => setDeleting(i)} className={`${btnDangerSm} flex-1`}>
+                          Hapus
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:block">
+              <TableScroll>
+                <table className="w-full min-w-[920px] text-sm text-left tabular-nums">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                      <th className="py-2.5 px-3">Pegawai & OPD</th>
+                      <th className="py-2.5 px-3">Kompetensi & Metode</th>
+                      <th className="py-2.5 px-3">Kelompok & SKP</th>
+                      <th className="py-2.5 px-3 text-right">JP</th>
+                      <th className="py-2.5 px-3">Tw / Level</th>
+                      <th className="py-2.5 px-3">Verifikasi</th>
+                      <th className="py-2.5 px-3">Realisasi</th>
+                      <th className="py-2.5 px-3">Bukti & Tautan</th>
+                      {(isAdmin || isAsn) && <th className="py-2.5 px-3 text-right">Aksi</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {paged.map((i) => {
+                      const canRowMutate = isAdmin || (isAsn && i.nip === data.me.nip);
+                      const atts = data.attachments.filter((a) => a.targetType === 'idp' && a.targetId === i.id);
+                      const directUrl = safeHttpUrl(i.tautanBukti);
+                      return (
+                        <tr key={i.id} className="hover:bg-slate-50">
+                          <td className="py-2.5 px-3">
+                            <div className="font-semibold text-slate-900">{i.nama}</div>
+                            <div className="text-xs text-slate-500">{i.opd}</div>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <div className="font-medium text-slate-900">{i.kompetensi}</div>
+                            <div className="text-xs text-slate-500">
+                              {i.bentuk} · Saran: {metodeSaran(i.bentuk)}
                             </div>
-                          )}
-                        </td>
-                        <td className="py-2.5 px-3 space-y-1.5">
-                          {directUrl && (
-                            <a
-                              href={directUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title={i.keteranganBukti || directUrl}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-xs font-medium text-blue-800 hover:underline max-w-[190px]"
-                            >
-                              <Link2 className="w-3 h-3 shrink-0" />
-                              <span className="truncate">{i.keteranganBukti || 'Tautan Bukti'}</span>
-                              <ExternalLink className="w-3 h-3 shrink-0 opacity-70" />
-                            </a>
-                          )}
-                          <AttachmentList
-                            attachments={atts}
-                            canUpload={canRowMutate}
-                            canDelete={canRowMutate}
-                            uploading={uploadingId === i.id}
-                            onUpload={async (file) => {
-                              setUploadingId(i.id);
-                              try {
-                                await onUploadAttachment('idp', i.id, file);
-                              } finally {
-                                setUploadingId(null);
-                              }
-                            }}
-                            onAddLink={(payload) => onAddEvidenceLink('idp', i.id, payload)}
-                            onDownload={onDownloadAttachment}
-                            onDelete={onDeleteAttachment}
-                            onError={onNotify}
-                          />
-                        </td>
-                        {(isAdmin || isAsn) && (
-                          <td className="py-2.5 px-3 text-right">
-                            {canRowMutate && (
-                              <div className="inline-flex items-center gap-1.5">
-                                <button type="button" onClick={() => openEdit(i)} className={btnAltSm}>
-                                  Ubah
-                                </button>
-                                <button type="button" onClick={() => setDeleting(i)} className={btnDangerSm}>
-                                  Hapus
-                                </button>
+                          </td>
+                          <td className="py-2.5 px-3 text-xs text-slate-700">
+                            <div>{i.kelompok || '–'}</div>
+                            <div className="text-slate-500">{i.skp ? `SKP: ${i.skp}` : ''}</div>
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-semibold">{fmtN(num(i.jp))}</td>
+                          <td className="py-2.5 px-3 text-xs">
+                            <div>Tw {i.triwulan}</div>
+                            <div className="text-slate-500">{i.level}</div>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <StatusTag label={i.keputusan || 'Belum'} />
+                            {i.catatanV && <div className="text-xs text-slate-500 mt-1">{i.catatanV}</div>}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <div className="font-medium">
+                              {i.realJp === '' || i.realJp === undefined ? '–' : `${fmtN(num(i.realJp))} JP`}
+                            </div>
+                            {i.statusReal && (
+                              <div className="mt-1">
+                                <StatusTag label={i.statusReal} />
                               </div>
                             )}
                           </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </TableScroll>
+                          <td className="py-2.5 px-3 space-y-1.5">
+                            {directUrl && (
+                              <a
+                                href={directUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={i.keteranganBukti || directUrl}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-xs font-medium text-blue-800 hover:underline max-w-[190px]"
+                              >
+                                <Link2 className="w-3 h-3 shrink-0" />
+                                <span className="truncate">{i.keteranganBukti || 'Tautan Bukti'}</span>
+                                <ExternalLink className="w-3 h-3 shrink-0 opacity-70" />
+                              </a>
+                            )}
+                            <AttachmentList
+                              attachments={atts}
+                              canUpload={canRowMutate}
+                              canDelete={canRowMutate}
+                              uploading={uploadingId === i.id}
+                              onUpload={async (file) => {
+                                setUploadingId(i.id);
+                                try {
+                                  await onUploadAttachment('idp', i.id, file);
+                                } finally {
+                                  setUploadingId(null);
+                                }
+                              }}
+                              onAddLink={(payload) => onAddEvidenceLink('idp', i.id, payload)}
+                              onDownload={onDownloadAttachment}
+                              onDelete={onDeleteAttachment}
+                              onError={onNotify}
+                            />
+                          </td>
+                          {(isAdmin || isAsn) && (
+                            <td className="py-2.5 px-3 text-right">
+                              {canRowMutate && (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button type="button" onClick={() => openEdit(i)} className={btnAltSm}>
+                                    Ubah
+                                  </button>
+                                  <button type="button" onClick={() => setDeleting(i)} className={btnDangerSm}>
+                                    Hapus
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </TableScroll>
+            </div>
             <PaginationBar
               total={totalRows}
               page={safePage}
@@ -657,7 +805,22 @@ export function IdpView({
             />
           </>
         ) : (
-          <p className="text-sm text-slate-500 py-6 text-center">Belum ada rencana IDP.</p>
+          <EmptyState
+            title="Belum ada rencana IDP"
+            description={
+              debouncedSearch || levelFilter
+                ? 'Coba ubah kata kunci pencarian atau filter level pembelajaran.'
+                : 'Rencana IDP pegawai akan tampil di sini setelah ditambahkan.'
+            }
+            action={
+              canCreate && !debouncedSearch && !levelFilter ? (
+                <button type="button" onClick={openAdd} className={btnPrimary}>
+                  <Plus className="w-4 h-4" />
+                  Tambah rencana IDP
+                </button>
+              ) : undefined
+            }
+          />
         )}
       </CardPanel>
 
@@ -877,12 +1040,12 @@ export function IdpView({
             <label htmlFor="idp-dmp" className="block text-xs font-semibold text-slate-700 mb-1">
               Dampak pada kinerja
             </label>
-            <input
+            <textarea
               id="idp-dmp"
-              type="text"
+              rows={2}
               value={form.dampak}
               onChange={(e) => setForm({ ...form, dampak: e.target.value })}
-              className={inputCls}
+              className={textareaCls}
             />
           </div>
           <div>
